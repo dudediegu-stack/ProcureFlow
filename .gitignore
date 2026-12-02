@@ -1,2 +1,4 @@
 ﻿target/
 .idea/
+src/main/resources/application-local.properties
+*.iml
