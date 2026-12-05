@@ -72,6 +72,12 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-jdbc</artifactId>
         </dependency>
+<!--        引入mybatis依赖，这个依赖只需要继承一个BaseMapper就可以获得全套的增删改查-->
+        <dependency>
+            <groupId>com.baomidou</groupId>
+            <artifactId>mybatis-plus-spring-boot3-starter</artifactId>
+            <version>3.5.18</version>
+        </dependency>
 
     </dependencies>
     <dependencyManagement>
