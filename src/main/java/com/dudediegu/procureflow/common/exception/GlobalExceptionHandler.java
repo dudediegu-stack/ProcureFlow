@@ -1,0 +1,35 @@
+package com.dudediegu.procureflow.common.exception;
+
+import com.dudediegu.procureflow.common.result.Result;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+/**
+ * 全局异常处理：把异常统一翻译成契约约定的 HTTP 状态码 + Result 信封。
+ * 之前 Controller 里 try/catch 把认证失败吞成 HTTP 200，违反契约（401）。
+ */
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    /** 认证失败：契约要求 401（用户不存在与密码错误同响应，不泄露账号是否存在） */
+    @ExceptionHandler(BadCredentialsException.class)
+    public ResponseEntity<Result<Void>> handleBadCredentials(BadCredentialsException e) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(Result.fail("AUTH_FAILED", "用户名或密码错误"));
+    }
+
+    /** 参数校验失败：契约要求 400 */
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<Result<Void>> handleValidation(MethodArgumentNotValidException e) {
+        String message = e.getBindingResult().getFieldErrors().stream()
+                .findFirst()
+                .map(err -> err.getField() + ": " + err.getDefaultMessage())
+                .orElse("参数校验失败");
+        return ResponseEntity.badRequest()
+                .body(Result.fail("VALIDATION_ERROR", message));
+    }
+}
