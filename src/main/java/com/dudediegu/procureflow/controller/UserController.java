@@ -20,6 +20,6 @@ public class UserController {
     //根据用户id，返回其职位
     @GetMapping("/{userId}/roles")
     public Result<List<RoleVO>> roles(@PathVariable("userId") Long userId) {
-        return userService.roles(userId);
+        return Result.success(userService.roles(userId));
     }
 }

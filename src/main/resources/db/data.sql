@@ -21,9 +21,9 @@ INSERT INTO pf_role (id, code, name) VALUES
 
 -- 演示用户（均挂部门 1 采购部，status=1 在职）
 INSERT INTO pf_user (id, username, password, real_name, department_id, status) VALUES
-  (1, 'zhangsan', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', '张三', 1, 1),
-  (2, 'lisi',     '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', '李四', 1, 1),
-  (3, 'wangwu',   '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', '王五', 1, 1);
+  (1, 'zhangsan', '$2a$10$AR.pXxEaW7H4M5grJJYpG.1rswNwb4Avji16MyaopNMxhyMNzt3/e', '张三', 1, 1),
+  (2, 'lisi',     '$2a$10$0lezzrYX7M.lBmnepOLaDu0WXc6an6sLYzmmNDUbztBJgUL06Aboy', '李四', 1, 1),
+  (3, 'wangwu',   '$2a$10$JW8kbtb8A/jiClM6S5W/cuUsjr7vSJCh6bnUaGv9NKwi2aEEwyIdS', '王五', 1, 1);
 
 -- 授权关系：王五身兼主管与采购员双角色
 INSERT INTO pf_user_role (user_id, role_id) VALUES

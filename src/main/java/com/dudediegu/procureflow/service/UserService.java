@@ -7,5 +7,5 @@ import java.util.List;
 
 public interface UserService {
     //根据用户id查询其对应的职位
-    Result<List<RoleVO>> roles(Long userId);
+    List<RoleVO> roles(Long userId);
 }

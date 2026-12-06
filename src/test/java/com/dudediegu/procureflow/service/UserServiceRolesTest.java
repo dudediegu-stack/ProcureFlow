@@ -1,7 +1,5 @@
 package com.dudediegu.procureflow.service;
 
-import com.dudediegu.procureflow.common.result.Result;
-import com.dudediegu.procureflow.service.UserService;
 import com.dudediegu.procureflow.vo.RoleVO;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,9 +14,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * 验证「查某人全部角色」这条链路真的能从 MySQL 取回正确数据。
  *
- * <p>为什么直接注入 UserService 而不是调 HTTP：
- * Service 是业务规则的落点，把它和 Web 层解耦开，测的就是纯业务；
- * Web 层（401、JSON 序列化）交给后面的 MockMvc 或手工请求去验。
+ * <p>Service 已改为返回裸数据（List 而不是 Result 信封），
+ * 所以这里直接断言 List，不再拆信封。
  */
 @SpringBootTest          // 起完整 Spring 容器，Bean 之间真实注入，不用手写 new
 @ActiveProfiles("local") // 测试也是独立运行环境，必须自己声明激活哪个 profile
@@ -34,16 +31,12 @@ class UserServiceRolesTest {
      */
     @Test
     void wangwuShouldHaveBothManagerAndPurchaserRoles() {
-        Result<List<RoleVO>> result = userService.roles(3L);
+        List<RoleVO> roles = userService.roles(3L);
 
-        // 第一层：响应信封符合契约（对齐 docs/api/ProcureFlow-API.md 的统一响应）
-        assertEquals("OK", result.getCode(), "成功时业务码应为 OK");
-
-        // 第二层：数据条数。写死 2 而不是「至少 2」，多一条也算错
-        List<RoleVO> roles = result.getData();
+        // 数据条数。写死 2 而不是「至少 2」，多一条也算错（重复授权征兆）
         assertEquals(2, roles.size(), "王五应恰好 2 个角色，多了说明出现重复授权");
 
-        // 第三层：具体是哪两个。只查条数不看内容，等于没测
+        // 具体是哪两个。只查条数不看内容，等于没测
         List<String> codes = roles.stream().map(RoleVO::getCode).toList();
         assertTrue(codes.contains("MANAGER"), "王五应有 MANAGER，实际=" + codes);
         assertTrue(codes.contains("PURCHASER"), "王五应有 PURCHASER，实际=" + codes);
@@ -56,9 +49,8 @@ class UserServiceRolesTest {
      */
     @Test
     void zhangsanShouldHaveOnlyEmployeeRole() {
-        Result<List<RoleVO>> result = userService.roles(1L);
+        List<RoleVO> roles = userService.roles(1L);
 
-        List<RoleVO> roles = result.getData();
         assertEquals(1, roles.size(), "张三只该有 1 个角色");
         assertEquals("EMPLOYEE", roles.get(0).getCode(), "张三的角色应为 EMPLOYEE");
     }
@@ -69,8 +61,8 @@ class UserServiceRolesTest {
      */
     @Test
     void unknownUserShouldReturnEmptyRoleList() {
-        Result<List<RoleVO>> result = userService.roles(9999L);
+        List<RoleVO> roles = userService.roles(9999L);
 
-        assertTrue(result.getData().isEmpty(), "不存在的人应返回空集合，而不是 null 或抛异常");
+        assertTrue(roles.isEmpty(), "不存在的人应返回空集合，而不是 null 或抛异常");
     }
 }
