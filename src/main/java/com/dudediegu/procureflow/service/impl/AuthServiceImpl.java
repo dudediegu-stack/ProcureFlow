@@ -8,6 +8,7 @@ import com.dudediegu.procureflow.service.AuthService;
 import com.dudediegu.procureflow.utils.JWTUtil;
 import com.dudediegu.procureflow.vo.LoginVO;
 import com.dudediegu.procureflow.vo.RoleVO;
+import com.dudediegu.procureflow.vo.UserInfoVO;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -19,6 +20,7 @@ import java.util.stream.Collectors;
 
 @Service
 public class AuthServiceImpl implements AuthService {
+
     @Autowired
     private PasswordEncoder passwordEncoder;
 
@@ -28,57 +30,80 @@ public class AuthServiceImpl implements AuthService {
     @Autowired
     private JWTUtil jwtUtil;
 
-
-
+    /**
+     * 登录：查用户 -> 验密码 -> 签发 token -> 组装响应。
+     * 两条失败路径（用户不存在/密码错）共用同一异常与消息，见 GlobalExceptionHandler。
+     */
     @Override
-    //登录返回token
     public LoginVO login(LoginDTO loginDTO) {
-        //根据用户名查询用户
+
+        //1.根据用户名查询用户
         LambdaQueryWrapper<User> queryWrapper = new LambdaQueryWrapper<>();
         queryWrapper.eq(User::getUsername, loginDTO.getUsername());
         User user = userMapper.selectOne(queryWrapper);
 
-        // 2. 用户不存在，统一抛出认证失败异常
+        // 2. 用户不存在，统一抛出认证失败异常（不暴露“账号是否存在”）
         if (user == null) {
             throw new BadCredentialsException("用户名或密码错误");
         }
 
-        // 3. 使用 BCrypt 校验密码
-        if (!passwordEncoder.matches(
-                loginDTO.getPassword(),
-                user.getPassword())) {
-
+        // 3. BCrypt 校验：matches(明文, 库中哈希)。
+        //    哈希自带随机盐，同一明文每次加密结果不同，永远不能 equals 比字符串
+        if (!passwordEncoder.matches(loginDTO.getPassword(), user.getPassword())) {
             throw new BadCredentialsException("用户名或密码错误");
         }
 
-        // 4. 查询当前用户角色
-        List<RoleVO> roleList =
-                userMapper.selectByUserId(user.getId());
+        // 4. 组装用户上下文（和 /auth/me 共用同一个方法，一处定义两处出口）
+        UserInfoVO userContext = buildUserContext(user);
 
-        List<String> roleCodes = roleList.stream()
-                .map(RoleVO::getCode)
-                .collect(Collectors.toList());
-
-        // 5. 签发 JWT
+        // 5. 签发 JWT：票里只装身份（userId/username），不装权限结论
         String token = jwtUtil.createToken(
                 user.getId(),
                 user.getUsername(),
-                roleCodes
+                userContext.getRoles()
         );
 
-        // 6. 组装登录响应
+        // 6. 登录响应 = token 信息 + 嵌套 user 对象（契约结构）
         LoginVO loginVO = new LoginVO();
-
         loginVO.setAccessToken(token);
         loginVO.setTokenType("Bearer");
         loginVO.setExpiresIn(jwtUtil.getExpirationMillis() / 1000);
-        loginVO.setUserId(user.getId());
-        loginVO.setUsername(user.getUsername());
-        loginVO.setDisplayName(user.getRealName());
-        loginVO.setDepartment(userMapper.selectDepartmentByUserId(user.getId()));
-        loginVO.setRoles(roleCodes);
-        loginVO.setPermissions(Collections.emptyList());
-
+        loginVO.setUser(userContext);
         return loginVO;
+    }
+
+    /**
+     * GET /auth/me 的实现：userId 来自 Controller 从认证上下文取的当前登录人。
+     *
+     * <p>这里按 id 重查库而不是直接信 token 里的快照：
+     * 票签发后用户可能离职、部门可能调整——身份看票，「现在的资料」看库。
+     */
+    @Override
+    public UserInfoVO getMe(Long userId) {
+        User user = userMapper.selectById(userId);
+        if (user == null) {
+            // 票是真的但人已不在库里（如被删号）：按未认证处理，
+            // GlobalExceptionHandler 会转成 401
+            throw new BadCredentialsException("登录状态已失效");
+        }
+        return buildUserContext(user);
+    }
+
+    /**
+     * 组装用户上下文：登录响应的 user 和 /auth/me 的响应体共用。
+     * 部门与角色各是一条 JOIN（selectDepartmentByUserId / selectByUserId），
+     * 不在 Java 里循环查——防止 N+1。
+     */
+    private UserInfoVO buildUserContext(User user) {
+        List<String> roleCodes = userMapper.selectByUserId(user.getId()).stream()
+                .map(RoleVO::getCode).collect(Collectors.toList());
+
+        UserInfoVO userInfoVO = new UserInfoVO();
+        userInfoVO.setId(user.getId());
+        userInfoVO.setUsername(user.getUsername());
+        userInfoVO.setRoles(roleCodes);
+        userInfoVO.setDisplayName(user.getRealName());
+        userInfoVO.setDepartment(userMapper.selectDepartmentByUserId(user.getId()));
+        return userInfoVO;
     }
 }

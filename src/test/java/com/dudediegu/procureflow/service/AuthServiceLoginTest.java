@@ -29,7 +29,7 @@ class AuthServiceLoginTest {
     @Autowired
     private JWTUtil jwtUtil;
 
-    /** 正确密码：签发三段式 token，且契约字段齐备、角色正确 */
+    /** 正确密码：签发三段式 token，且契约字段齐备（用户信息现嵌套在 user 里） */
     @Test
     void loginWithCorrectPasswordShouldIssueToken() {
         LoginVO vo = authService.login(new LoginDTO("wangwu", "wangwuPassword"));
@@ -39,9 +39,10 @@ class AuthServiceLoginTest {
         assertEquals(3, vo.getAccessToken().split("\\.").length, "token 应为 JWT 三段结构");
         assertEquals("Bearer", vo.getTokenType());
         assertNotNull(vo.getExpiresIn());
-        assertEquals("王五", vo.getDisplayName());
-        assertNotNull(vo.getDepartment(), "契约要求返回 user.department");
-        assertEquals(2, vo.getRoles().size(), "王五应带双角色");
+        assertNotNull(vo.getUser(), "契约要求返回嵌套 user 对象");
+        assertEquals("王五", vo.getUser().getDisplayName());
+        assertNotNull(vo.getUser().getDepartment(), "契约要求 user.department");
+        assertEquals(2, vo.getUser().getRoles().size(), "王五应带双角色");
     }
 
     /** 密码错误：无论错到哪一步，对外都是同一个 BadCredentialsException */

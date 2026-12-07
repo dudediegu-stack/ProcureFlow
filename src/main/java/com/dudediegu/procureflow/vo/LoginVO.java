@@ -4,12 +4,13 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.util.List;
-
 /**
- * 登录响应，字段命名对齐 docs/api/ProcureFlow-API.md 的 POST /auth/login 契约：
- * { "accessToken", "tokenType", "expiresIn", "user": { ... } }
- * 之前用 token/userName 自造命名，前端按契约对接时会拿到 null。
+ * 登录响应，严格对齐契约 POST /auth/login：
+ * { "accessToken", "tokenType", "expiresIn", "user": { id, username, ... } }
+ *
+ * <p>变更说明：用户信息原先平铺在本类（userId/displayName/roles...），
+ * 与契约的「嵌套 user 对象」不一致；现已改为嵌套 {@link UserInfoVO}，
+ * 这份用户上下文同时被 GET /auth/me 复用——一个结构，两个出口。
  */
 @Data
 @AllArgsConstructor
@@ -25,12 +26,6 @@ public class LoginVO {
     /** 有效期（秒） */
     private Long expiresIn;
 
-    private Long userId;
-    private String username;
-    private String displayName;
-    private DepartmentVO department;
-    private List<String> roles;
-
-    /** 权限点第 4 周补，先返回空数组，已在契约文档标注 */
-    private List<String> permissions;
+    /** 登录用户上下文，与 /auth/me 返回的结构完全一致 */
+    private UserInfoVO user;
 }

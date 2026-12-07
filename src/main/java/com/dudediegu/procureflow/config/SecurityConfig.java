@@ -17,8 +17,6 @@ public class SecurityConfig {
     @Autowired
     private JwtAuthenticationFilter jwtAuthenticationFilter;
 
-    // 密码加密器只在 PasswordConfig 注册一份；此处曾重复注册导致
-    // BeanDefinitionOverrideException，容器直接起不来
 
     // Spring Security 配置
     @Bean
