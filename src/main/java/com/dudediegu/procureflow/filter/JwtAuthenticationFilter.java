@@ -7,6 +7,7 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -20,6 +21,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 @Component
+@Slf4j
 //继承基类，保证在一次http请求中，这个过滤器只被执行一次，防止重复执行
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
@@ -59,7 +61,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     roleList.stream()
                             .map(role ->
                                     new SimpleGrantedAuthority(
-                                            role.getCode()
+                                            //权限前加Role_ 保证后续controller里的方法权限可以认证成功
+                                            "ROLE_" + role.getCode()
                                     )
                             )
                             .collect(Collectors.toList());
@@ -78,9 +81,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     .setAuthentication(authentication);
 
         } catch (Exception e) {
+            log.error("JWT认证失败", e);
             // token 无效/过期：不设置认证即可，后续 Security 会对受保护路径返回 401。
             // 这里吞掉异常没问题，但排查“带票仍 401”时要记得断点在这一层。
             SecurityContextHolder.clearContext();
+            return;
         }
 
         filterChain.doFilter(request, response);

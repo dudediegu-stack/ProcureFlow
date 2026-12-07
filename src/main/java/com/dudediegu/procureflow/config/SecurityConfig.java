@@ -22,18 +22,15 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http) throws Exception {
-
         http
                 // 关闭 CSRF
                 .csrf(csrf -> csrf.disable())
-
                 // 不使用 Session
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(
                                 SessionCreationPolicy.STATELESS
                         )
                 )
-
                 // 配置接口访问权限
                 .authorizeHttpRequests(auth ->
                         auth
@@ -41,14 +38,22 @@ public class SecurityConfig {
                                 .anyRequest().authenticated()
                 )
 
-                // 未认证时返回 401
                 .exceptionHandling(exception ->
-                        exception.authenticationEntryPoint(
+                        exception
+                                // 未认证时返回 401
+                                .authenticationEntryPoint(
                                 (request, response, authException) ->
                                         response.sendError(
                                                 HttpServletResponse.SC_UNAUTHORIZED
                                         )
                         )
+                                //已登录但权限不够,返回403
+                                .accessDeniedHandler(
+                                        ((request, response, accessDeniedException) ->
+                                                response.sendError(
+                                                        HttpServletResponse.SC_FORBIDDEN
+                                                ))
+                                )
                 )
 
                 // JWT 过滤器提前执行

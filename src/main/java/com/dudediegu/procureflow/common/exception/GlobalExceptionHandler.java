@@ -1,12 +1,15 @@
 package com.dudediegu.procureflow.common.exception;
 
 import com.dudediegu.procureflow.common.result.Result;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.security.access.AccessDeniedException;
+
 
 /**
  * 全局异常处理：把异常统一翻译成契约约定的 HTTP 状态码 + Result 信封。
@@ -31,5 +34,18 @@ public class GlobalExceptionHandler {
                 .orElse("参数校验失败");
         return ResponseEntity.badRequest()
                 .body(Result.fail("VALIDATION_ERROR", message));
+    }
+
+    /** 权限不足：契约要求 403 */
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<Result<Void>> handleAccessDenied(AccessDeniedException e) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(Result.fail( "ACCESS_DENIED",  "权限不足，拒绝访问"));
+    }
+
+    @ExceptionHandler(DuplicateKeyException.class)
+    public ResponseEntity<Result<Void>> handleDuplicateKeyException(DuplicateKeyException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Result.fail("CONFLICT", "数据已存在，请勿重复提交"));
     }
 }
