@@ -1,6 +1,7 @@
 package com.dudediegu.procureflow.controller;
 
 import com.dudediegu.procureflow.dto.CreateUserDTO;
+import com.dudediegu.procureflow.dto.UpdateUserRolesDTO;
 import com.dudediegu.procureflow.vo.RoleVO;
 import com.dudediegu.procureflow.common.result.Result;
 import com.dudediegu.procureflow.service.UserService;
@@ -33,8 +34,17 @@ public class UserController {
     //如果不是Role_ADMIN，就抛出AccessDeniedException这个错误，让GlobalExceptionHandler来捕获返回403
     public Result<UserInfoVO> users(@Valid @RequestBody CreateUserDTO createUserDTO) {
         return Result.success(userService.users(createUserDTO));
+    }
+
+    //只有权限为admin的用户，才能增删用户的角色信息
+    @PutMapping("/{userId}/roles")
+    @PreAuthorize("hasRole('ADMIN')")
+    public Result<UserInfoVO> roles(@Valid @PathVariable("userId") Long userId, @RequestBody UpdateUserRolesDTO updateUserRolesDTO) {
+        UserInfoVO userInfoVO = userService.assignRoles(userId,updateUserRolesDTO);
+        return Result.success(userInfoVO);
 
     }
+
 
 
 }

@@ -20,4 +20,6 @@ public interface UserMapper extends BaseMapper<User> {
     //根据用户id查询所属部门（登录响应用，同样一条 JOIN，不在 Java 里循环查）
     @Select("select d.id, d.name from pf_department d join pf_user u on u.department_id = d.id where u.id = #{userId}")
     DepartmentVO selectDepartmentByUserId(Long userId);
+
+
 }

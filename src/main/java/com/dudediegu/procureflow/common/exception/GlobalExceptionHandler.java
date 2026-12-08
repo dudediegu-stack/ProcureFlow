@@ -9,6 +9,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.servlet.NoHandlerFoundException;
 
 
 /**
@@ -43,9 +44,31 @@ public class GlobalExceptionHandler {
                 .body(Result.fail( "ACCESS_DENIED",  "权限不足，拒绝访问"));
     }
 
+    //防止信息重复提交返回409
     @ExceptionHandler(DuplicateKeyException.class)
     public ResponseEntity<Result<Void>> handleDuplicateKeyException(DuplicateKeyException e) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(Result.fail("CONFLICT", "数据已存在，请勿重复提交"));
     }
+
+    //用户必须存在，否则报404
+    @ExceptionHandler(NoHandlerFoundException.class)
+    public ResponseEntity<Result<Void>> handleNoHandlerFoundException(NoHandlerFoundException e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(Result.fail("NOT_FOUND", "请求的资源不存在"));
+    }
+
+    /** 业务参数校验失败 */ //返回400
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<Result<Void>> handleIllegalArgument(IllegalArgumentException e) {
+        return ResponseEntity.badRequest()
+                .body(Result.fail("VALIDATION_ERROR", e.getMessage()));
+    }
+
+    @ExceptionHandler(BusinessNotFoundException.class)
+    public ResponseEntity<Result<Void>> handleBusinessNotFound(BusinessNotFoundException e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(Result.fail("NOT_FOUND", e.getMessage()));
+    }
+
 }
