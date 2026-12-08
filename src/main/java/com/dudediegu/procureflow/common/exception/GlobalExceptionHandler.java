@@ -65,10 +65,25 @@ public class GlobalExceptionHandler {
                 .body(Result.fail("VALIDATION_ERROR", e.getMessage()));
     }
 
+    //信息不存在返回404
     @ExceptionHandler(BusinessNotFoundException.class)
     public ResponseEntity<Result<Void>> handleBusinessNotFound(BusinessNotFoundException e) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
                 .body(Result.fail("NOT_FOUND", e.getMessage()));
+    }
+
+    /** 业务冲突（名称/用户名已存在）→ 409，消息是人话 */
+    @ExceptionHandler(BusinessConflictException.class)
+    public ResponseEntity<Result<Void>> handleBusinessConflict(BusinessConflictException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Result.fail("CONFLICT", e.getMessage()));
+    }
+
+    /** 业务参数不合法 → 400 */
+    @ExceptionHandler(BusinessBadRequestException.class)
+    public ResponseEntity<Result<Void>> handleBusinessBadRequest(BusinessBadRequestException e) {
+        return ResponseEntity.badRequest()
+                .body(Result.fail("VALIDATION_ERROR", e.getMessage()));
     }
 
 }

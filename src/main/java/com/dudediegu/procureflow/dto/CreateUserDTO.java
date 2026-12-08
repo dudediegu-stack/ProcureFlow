@@ -15,7 +15,8 @@ public class CreateUserDTO {
 
     @NotBlank //标注该传入的字符串不能为空
     private String username;
-    @NotNull //标注输入的东西不能为空
+    @NotBlank //密码用 @NotBlank 而不是 @NotNull：@NotNull 只挡 null，
+              //传 " "（空格串）能通过，然后被 encode 成合法哈希入库——等于账号密码是个空格
     private String password;
     @NotBlank
     private String realName;

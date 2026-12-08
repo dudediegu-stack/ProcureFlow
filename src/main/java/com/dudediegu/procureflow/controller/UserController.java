@@ -28,23 +28,25 @@ public class UserController {
     //只有权限为Admin的才有权力创建账号，非权限Admin的抛出403
     @PostMapping
     //创建成功后返回用户信息
-    //这里放Valid才能打开开关，使其输入不能为空
+    //注意 @Valid 必须紧贴 @RequestBody，校验的是这个 DTO；挂在基本类型上是空操作
     @PreAuthorize("hasRole('ADMIN')")//来自spring-boot-starter-security方法执行前
     //方法执行前从http请求中拿权限hasRole('ADMIN')自动为权限前加入"ROLE_"
     //如果不是Role_ADMIN，就抛出AccessDeniedException这个错误，让GlobalExceptionHandler来捕获返回403
-    public Result<UserInfoVO> users(@Valid @RequestBody CreateUserDTO createUserDTO) {
-        return Result.success(userService.users(createUserDTO));
+    public Result<UserInfoVO> createUser(@Valid @RequestBody CreateUserDTO createUserDTO) {
+        return Result.success(userService.createUser(createUserDTO));
     }
 
     //只有权限为admin的用户，才能增删用户的角色信息
     @PutMapping("/{userId}/roles")
     @PreAuthorize("hasRole('ADMIN')")
-    public Result<UserInfoVO> roles(@Valid @PathVariable("userId") Long userId, @RequestBody UpdateUserRolesDTO updateUserRolesDTO) {
-        UserInfoVO userInfoVO = userService.assignRoles(userId,updateUserRolesDTO);
-        return Result.success(userInfoVO);
-
+    //校验开关必须放在 @RequestBody 前面才会触发 DTO 里的 @NotNull；
+    //漏掉时 roleCodes=null 会一路流进 service 触发 NPE，异常无人认领被甩到 /error，
+    //最后表现成一个没有任何响应体的 401（看起来像权限问题，其实是没人认领）
+    public Result<UserInfoVO> assignRoles(@PathVariable("userId") Long userId,
+                                         @Valid @RequestBody UpdateUserRolesDTO updateUserRolesDTO) {
+        return Result.success(userService.assignRoles(userId, updateUserRolesDTO));
     }
 
-
-
+    //部门的读与写已迁到 DepartmentController（/api/departments）：
+    //部门是独立聚合根，挂在 /api/users 下会让后续路径变成 /api/users/departments/{id}
 }

@@ -21,5 +21,9 @@ public interface UserMapper extends BaseMapper<User> {
     @Select("select d.id, d.name from pf_department d join pf_user u on u.department_id = d.id where u.id = #{userId}")
     DepartmentVO selectDepartmentByUserId(Long userId);
 
+    //「这个人存不存在」「他在职吗」不要单独写 count/status 查询，
+    //BaseMapper 的 selectById 拿到实体后一次就能回答两个问题，
+    //写两条 SQL 就是同一行数据查两遍
+
 
 }
