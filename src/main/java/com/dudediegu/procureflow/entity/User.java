@@ -14,13 +14,8 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @NoArgsConstructor
 public class User {
-    /**
-     * 主键跟随数据库 AUTO_INCREMENT。
-     * MyBatis-Plus 默认是雪花 ID（ASSIGN_ID），会绕过建表语句的自增，
-     * 生成 2130280742816268290 这种 19 位数——超出 JS Number 的安全整数范围
-     * （2^53 ≈ 9.0e15），前端拿到就是精度丢失的错值，再拿它回传必定 404。
-     * 建表时定的就是 AUTO_INCREMENT，这里显式对齐，不靠默认值。
-     */
+
+    //这个注解让往数据库里插数据时id自增
     @TableId(type = IdType.AUTO)
     private Long id;
     private String username;

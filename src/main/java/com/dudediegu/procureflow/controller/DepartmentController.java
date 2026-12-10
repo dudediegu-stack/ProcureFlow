@@ -2,16 +2,14 @@ package com.dudediegu.procureflow.controller;
 
 import com.dudediegu.procureflow.common.result.Result;
 import com.dudediegu.procureflow.dto.CreateDepartmentDTO;
+import com.dudediegu.procureflow.dto.UpdateDepartmentDTO;
+import com.dudediegu.procureflow.mapper.DepartmentMapper;
 import com.dudediegu.procureflow.service.DepartmentService;
 import com.dudediegu.procureflow.vo.DepartmentVO;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
@@ -26,6 +24,7 @@ public class DepartmentController {
     @Autowired
     private DepartmentService departmentService;
 
+
     /**
      * 读：只要登录即可，故意不加 @PreAuthorize。
      * 理由：新建用户时前端要渲染「所属部门」下拉框，申请列表也要按部门筛选，
@@ -33,6 +32,7 @@ public class DepartmentController {
      */
     @GetMapping
     public Result<List<DepartmentVO>> list() {
+
         return Result.success(departmentService.listEnabled());
     }
 
@@ -41,5 +41,13 @@ public class DepartmentController {
     @PreAuthorize("hasRole('ADMIN')")
     public Result<DepartmentVO> create(@Valid @RequestBody CreateDepartmentDTO createDepartmentDTO) {
         return Result.success(departmentService.create(createDepartmentDTO));
+    }
+
+    //修改部门表，仅管理员权限可以修改
+    @PutMapping("/{departmentId}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public Result<DepartmentVO> update(@PathVariable Long departmentId, @Valid @RequestBody UpdateDepartmentDTO updateDepartmentDTO) {
+        DepartmentVO VO = departmentService.update(departmentId,updateDepartmentDTO);
+        return Result.success(VO);
     }
 }

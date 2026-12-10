@@ -1,11 +1,11 @@
 package com.dudediegu.procureflow.entity;
 
-import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.TableName;
+import com.baomidou.mybatisplus.annotation.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+
+import java.time.LocalDateTime;
 
 @Data
 @AllArgsConstructor
@@ -19,4 +19,11 @@ public class Department {
     private Long parentId;
     private Long managerUserId;
     private Integer enabled;
+
+    //给部门表新增创建时间和修改时间
+    @TableField(value = "created_at",fill = FieldFill.INSERT)
+    private LocalDateTime createAt;
+
+    @TableField(value = "updated_at",fill = FieldFill.UPDATE)
+    private LocalDateTime updateAt;
 }

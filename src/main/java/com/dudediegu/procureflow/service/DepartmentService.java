@@ -1,6 +1,8 @@
 package com.dudediegu.procureflow.service;
 
+
 import com.dudediegu.procureflow.dto.CreateDepartmentDTO;
+import com.dudediegu.procureflow.dto.UpdateDepartmentDTO;
 import com.dudediegu.procureflow.vo.DepartmentVO;
 
 import java.util.List;
@@ -16,4 +18,7 @@ public interface DepartmentService {
 
     /** 新建部门，仅管理员 */
     DepartmentVO create(CreateDepartmentDTO createDepartmentDTO);
+
+    //修改部门，仅管理员权限的可以修改
+    DepartmentVO update(Long departmentId, UpdateDepartmentDTO updateDepartmentDTO);
 }
