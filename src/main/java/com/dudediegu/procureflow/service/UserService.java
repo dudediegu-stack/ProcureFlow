@@ -2,8 +2,10 @@
 package com.dudediegu.procureflow.service;
 import com.dudediegu.procureflow.dto.CreateUserDTO;
 import com.dudediegu.procureflow.dto.UpdateUserRolesDTO;
+import com.dudediegu.procureflow.vo.PageVO;
 import com.dudediegu.procureflow.vo.RoleVO;
 import com.dudediegu.procureflow.vo.UserInfoVO;
+import com.dudediegu.procureflow.vo.UserListItemVO;
 
 import java.util.List;
 
@@ -17,4 +19,7 @@ public interface UserService {
 
     //由管理员来修改用户的身份
     UserInfoVO assignRoles(Long userId, UpdateUserRolesDTO roles);
+
+    //由管理员来查询用户列表
+    PageVO<UserListItemVO> pageUsers(String keyword, Long departmentId, String roleCode, Boolean enabled, Integer page, Integer size);
 }

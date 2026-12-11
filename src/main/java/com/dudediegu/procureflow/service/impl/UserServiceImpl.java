@@ -1,6 +1,8 @@
 package com.dudediegu.procureflow.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.dudediegu.procureflow.common.exception.BusinessBadRequestException;
 import com.dudediegu.procureflow.common.exception.BusinessConflictException;
 import com.dudediegu.procureflow.common.exception.BusinessNotFoundException;
@@ -12,10 +14,8 @@ import com.dudediegu.procureflow.mapper.DepartmentMapper;
 import com.dudediegu.procureflow.mapper.RoleMapper;
 import com.dudediegu.procureflow.mapper.UserRoleMapper;
 import com.dudediegu.procureflow.service.UserService;
-import com.dudediegu.procureflow.vo.DepartmentVO;
-import com.dudediegu.procureflow.vo.RoleVO;
+import com.dudediegu.procureflow.vo.*;
 import com.dudediegu.procureflow.mapper.UserMapper;
-import com.dudediegu.procureflow.vo.UserInfoVO;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -24,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
@@ -38,6 +39,7 @@ public class UserServiceImpl implements UserService {
     private UserRoleMapper userRoleMapper;
     @Autowired
     private RoleMapper roleMapper;
+    private static final int MAX_PAGE_SIZE = 100;
 
     //根据用户的id返回其对应的职位
     @Override
@@ -133,5 +135,50 @@ public class UserServiceImpl implements UserService {
         userInfoVO.setDepartment(departmentVO);
         userInfoVO.setRoles(distinctRoleCodes);
         return userInfoVO;
+    }
+
+    @Override
+    //由管理员来查询用户列表
+    public PageVO<UserListItemVO> pageUsers(String keyword, Long departmentId, String roleCode, Boolean enabled, Integer page, Integer size) {
+        //1.参数兜底
+        int pageNum = (page < 1 || page == null) ? 1 : page;
+        int pageSize = (size < 1 || size == null) ? 10 : Math.min(size, MAX_PAGE_SIZE);
+
+        //2.条件转换
+        Integer status = null;
+        if(enabled != null) {
+            status = enabled ? 1 : 0;
+        }
+
+        //3.创建查询这一页
+        IPage<UserListItemVO> pageParam = new Page<>(pageNum, pageSize);
+        IPage<UserListItemVO> result = userMapper.selectUserPage(pageParam,keyword,departmentId,status,roleCode);
+
+        //4.看一下当前这业有没有数据
+        List<UserListItemVO> records = result.getRecords();
+        if(records != null) {
+            //5.把记录里面的所有用户id抽出来
+            List<Long> userIds = records.stream().map(UserListItemVO::getId).collect(Collectors.toList());
+
+            //6.再将其转换为UserRoleRow（加空集合判断，避免 in () 语法错误）
+            List<UserRoleRow> userRoleRows = Collections.emptyList();
+            if (!userIds.isEmpty()) {
+                userRoleRows = userMapper.selectRolesByUserIds(userIds);
+            }
+
+            //7.根据用户id分组
+            Map<Long, List<RoleVO>> roleMap = userRoleRows.stream()
+                    .collect(Collectors.groupingBy(UserRoleRow::getUserId,
+                            Collectors.mapping(row -> {
+                                RoleVO roleVO = new RoleVO();
+                                roleVO.setCode(row.getCode());
+                                roleVO.setName(row.getName());
+                                return roleVO;
+                            }, Collectors.toList())));
+            //8.给每条记录上的roles赋值
+            records.forEach(vo -> vo.setRoles(roleMap.getOrDefault(vo.getId(), Collections.emptyList())));
+        }
+
+        return PageVO.of(result);
     }
 }

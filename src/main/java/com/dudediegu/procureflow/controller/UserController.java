@@ -2,10 +2,12 @@ package com.dudediegu.procureflow.controller;
 
 import com.dudediegu.procureflow.dto.CreateUserDTO;
 import com.dudediegu.procureflow.dto.UpdateUserRolesDTO;
+import com.dudediegu.procureflow.vo.PageVO;
 import com.dudediegu.procureflow.vo.RoleVO;
 import com.dudediegu.procureflow.common.result.Result;
 import com.dudediegu.procureflow.service.UserService;
 import com.dudediegu.procureflow.vo.UserInfoVO;
+import com.dudediegu.procureflow.vo.UserListItemVO;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -39,14 +41,24 @@ public class UserController {
     //只有权限为admin的用户，才能增删用户的角色信息
     @PutMapping("/{userId}/roles")
     @PreAuthorize("hasRole('ADMIN')")
-    //校验开关必须放在 @RequestBody 前面才会触发 DTO 里的 @NotNull；
-    //漏掉时 roleCodes=null 会一路流进 service 触发 NPE，异常无人认领被甩到 /error，
-    //最后表现成一个没有任何响应体的 401（看起来像权限问题，其实是没人认领）
     public Result<UserInfoVO> assignRoles(@PathVariable("userId") Long userId,
                                          @Valid @RequestBody UpdateUserRolesDTO updateUserRolesDTO) {
         return Result.success(userService.assignRoles(userId, updateUserRolesDTO));
     }
 
-    //部门的读与写已迁到 DepartmentController（/api/departments）：
-    //部门是独立聚合根，挂在 /api/users 下会让后续路径变成 /api/users/departments/{id}
+    //暂时设为权限为admin的用户才能查用户信息
+    @GetMapping
+    @PreAuthorize("hasRole('ADMIN')")
+    public Result<PageVO<UserListItemVO>> pageUsers(
+            //该注解默认为true，即必须填写
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) Long departmentId,
+            @RequestParam(required = false) String roleCode,
+            @RequestParam(required = false) Boolean enabled,
+            @RequestParam(defaultValue = "1") Integer page,
+            @RequestParam(defaultValue = "10") Integer size
+    ){
+        PageVO<UserListItemVO> vo = userService.pageUsers(keyword,departmentId,roleCode,enabled,page,size);
+        return Result.success(vo);
+    }
 }

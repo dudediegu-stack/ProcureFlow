@@ -1,10 +1,14 @@
 package com.dudediegu.procureflow.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.dudediegu.procureflow.vo.DepartmentVO;
 import com.dudediegu.procureflow.vo.RoleVO;
 import com.dudediegu.procureflow.entity.User;
+import com.dudediegu.procureflow.vo.UserListItemVO;
+import com.dudediegu.procureflow.vo.UserRoleRow;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
 import java.util.List;
@@ -21,9 +25,15 @@ public interface UserMapper extends BaseMapper<User> {
     @Select("select d.id, d.name from pf_department d join pf_user u on u.department_id = d.id where u.id = #{userId}")
     DepartmentVO selectDepartmentByUserId(Long userId);
 
-    //「这个人存不存在」「他在职吗」不要单独写 count/status 查询，
-    //BaseMapper 的 selectById 拿到实体后一次就能回答两个问题，
-    //写两条 SQL 就是同一行数据查两遍
+    //根据模糊查询返回当前页的用户信息
+    IPage<UserListItemVO> selectUserPage(IPage<UserListItemVO> pageParam, @Param("keyword") String keyword,
+                                         @Param("departmentId") Long departmentId,
+                                         @Param("status") Integer status,
+                                         @Param("roleCode") String roleCode);
+
+    //根据id查询用户的角色
+    List<UserRoleRow> selectRolesByUserIds(@Param("userIds") List<Long> userIds);
+
 
 
 }
