@@ -10,6 +10,8 @@ import com.dudediegu.procureflow.vo.UserListItemVO;
 import java.util.List;
 
 public interface UserService {
+
+
     //根据用户id查询其对应的职位
     List<RoleVO> roles(Long userId);
 
@@ -22,4 +24,10 @@ public interface UserService {
 
     //由管理员来查询用户列表
     PageVO<UserListItemVO> pageUsers(String keyword, Long departmentId, String roleCode, Boolean enabled, Integer page, Integer size);
+
+    //查询用户详细信息
+    UserInfoVO getUserDetail(Long userId, Long currentUserId, boolean isAdmin);
+
+
+
 }

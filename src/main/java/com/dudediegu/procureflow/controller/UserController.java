@@ -11,6 +11,8 @@ import com.dudediegu.procureflow.vo.UserListItemVO;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -60,5 +62,19 @@ public class UserController {
     ){
         PageVO<UserListItemVO> vo = userService.pageUsers(keyword,departmentId,roleCode,enabled,page,size);
         return Result.success(vo);
+    }
+
+    //查询用户信息，如果是自己的账号就可以查询，如果不是自己的就不能查，管理员权限可以查任何人
+    @GetMapping("/{userId}")
+    public Result<UserInfoVO> getUserDetail(@PathVariable("userId") Long userId, Authentication authentication) {
+        //因为controller里做的是http协议，因此将其管理员权限在这里题取出来
+        Long currentUserId = (Long) authentication.getPrincipal();
+        boolean isAdmin = authentication.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority).anyMatch("ROLE_ADMIN"::equals);
+
+        //具体判断再impl里实现
+        UserInfoVO vo = userService.getUserDetail(userId,currentUserId,isAdmin);
+        return Result.success(vo);
+
     }
 }

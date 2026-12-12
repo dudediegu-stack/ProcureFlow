@@ -6,6 +6,7 @@ import com.dudediegu.procureflow.entity.User;
 import com.dudediegu.procureflow.mapper.UserMapper;
 import com.dudediegu.procureflow.service.AuthService;
 import com.dudediegu.procureflow.utils.JWTUtil;
+
 import com.dudediegu.procureflow.vo.LoginVO;
 import com.dudediegu.procureflow.vo.RoleVO;
 import com.dudediegu.procureflow.vo.UserInfoVO;
@@ -29,6 +30,10 @@ public class AuthServiceImpl implements AuthService {
 
     @Autowired
     private JWTUtil jwtUtil;
+
+
+
+
 
     /**
      * 登录：查用户 -> 验密码 -> 签发 token -> 组装响应。
@@ -89,11 +94,7 @@ public class AuthServiceImpl implements AuthService {
         return buildUserContext(user);
     }
 
-    /**
-     * 组装用户上下文：登录响应的 user 和 /auth/me 的响应体共用。
-     * 部门与角色各是一条 JOIN（selectDepartmentByUserId / selectByUserId），
-     * 不在 Java 里循环查——防止 N+1。
-     */
+    //给用户信息封装为UserInfo
     private UserInfoVO buildUserContext(User user) {
         List<String> roleCodes = userMapper.selectByUserId(user.getId()).stream()
                 .map(RoleVO::getCode).collect(Collectors.toList());
@@ -106,4 +107,6 @@ public class AuthServiceImpl implements AuthService {
         userInfoVO.setDepartment(userMapper.selectDepartmentByUserId(user.getId()));
         return userInfoVO;
     }
+
+
 }

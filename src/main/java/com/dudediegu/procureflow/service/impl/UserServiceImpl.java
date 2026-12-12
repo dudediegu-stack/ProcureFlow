@@ -17,9 +17,11 @@ import com.dudediegu.procureflow.service.UserService;
 import com.dudediegu.procureflow.vo.*;
 import com.dudediegu.procureflow.mapper.UserMapper;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.servlet.NoHandlerFoundException;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -180,5 +182,40 @@ public class UserServiceImpl implements UserService {
         }
 
         return PageVO.of(result);
+    }
+
+    @Override
+    //查询用户信息接口
+    public  UserInfoVO getUserDetail(Long userId, Long currentUserId, boolean isAdmin) {
+        //先判断权限问题，如果查的不是自己账号，又不是管理员权限就抛403
+        if(!isAdmin && !userId.equals(currentUserId) ){
+            //抛权限问题
+            throw new AccessDeniedException("权限不足，无法查看该用户的详细信息");
+        }
+
+        //剩下的要么查自己的，要么是管理员来查信息
+        User user = userMapper.selectById(userId);
+        //判断用户是否为空，如果是空的话抛404；
+        if(user == null) {
+            throw new BusinessNotFoundException("查询该用户信息不存在");
+        }
+
+        UserInfoVO userInfoVO = buildUserContext(user);
+
+        return userInfoVO;
+    }
+
+    //给用户信息封装为UserInfo
+    private UserInfoVO buildUserContext(User user) {
+        List<String> roleCodes = userMapper.selectByUserId(user.getId()).stream()
+                .map(RoleVO::getCode).collect(Collectors.toList());
+
+        UserInfoVO userInfoVO = new UserInfoVO();
+        userInfoVO.setId(user.getId());
+        userInfoVO.setUsername(user.getUsername());
+        userInfoVO.setRoles(roleCodes);
+        userInfoVO.setDisplayName(user.getRealName());
+        userInfoVO.setDepartment(userMapper.selectDepartmentByUserId(user.getId()));
+        return userInfoVO;
     }
 }
