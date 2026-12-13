@@ -1,6 +1,7 @@
 package com.dudediegu.procureflow.controller;
 
 import com.dudediegu.procureflow.dto.CreateUserDTO;
+import com.dudediegu.procureflow.dto.UpdateUserDTO;
 import com.dudediegu.procureflow.dto.UpdateUserRolesDTO;
 import com.dudediegu.procureflow.vo.PageVO;
 import com.dudediegu.procureflow.vo.RoleVO;
@@ -75,6 +76,19 @@ public class UserController {
         //具体判断再impl里实现
         UserInfoVO vo = userService.getUserDetail(userId,currentUserId,isAdmin);
         return Result.success(vo);
+    }
+
+    //管理员权限更改用户信息
+    //只有管理员权限才能更改用户信息
+    @PutMapping("/{userId}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public Result<UserInfoVO> updateUser(@PathVariable("userId") Long userId, @Valid @RequestBody UpdateUserDTO updateUserDTO) {
+        //更新完之后返回更新用户信息
+        UserInfoVO vo = userService.updateUser(userId,updateUserDTO);
+        return Result.success(vo);
 
     }
+
+
+
 }

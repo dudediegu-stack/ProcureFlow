@@ -12,7 +12,6 @@ import java.util.List;
 @NoArgsConstructor
 public class UpdateUserRolesDTO {
     //给某人分配角色，本质先将其原有的角色删除完，再新增角色列表
-    @NotNull //不允许为空，我传入一个空的集合表示我要删除你这个用户的所有角色列表
-             //但如果传入 null 属于前端没传参数，必须报错
+    @NotNull(message = "roleCodes 不能为空，清空角色请传空数组 []")
     private List<String> roleCodes;
 }

@@ -7,6 +7,7 @@ import com.dudediegu.procureflow.common.exception.BusinessBadRequestException;
 import com.dudediegu.procureflow.common.exception.BusinessConflictException;
 import com.dudediegu.procureflow.common.exception.BusinessNotFoundException;
 import com.dudediegu.procureflow.dto.CreateUserDTO;
+import com.dudediegu.procureflow.dto.UpdateUserDTO;
 import com.dudediegu.procureflow.dto.UpdateUserRolesDTO;
 import com.dudediegu.procureflow.entity.Department;
 import com.dudediegu.procureflow.entity.User;
@@ -18,15 +19,14 @@ import com.dudediegu.procureflow.vo.*;
 import com.dudediegu.procureflow.mapper.UserMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.util.StringUtils;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.Map;
+
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
@@ -203,6 +203,59 @@ public class UserServiceImpl implements UserService {
         UserInfoVO userInfoVO = buildUserContext(user);
 
         return userInfoVO;
+    }
+
+    @Override
+    public UserInfoVO updateUser(Long userId, UpdateUserDTO updateUserDTO) {
+        //1.先查询用户信息有没有，没有返回404
+        User user = userMapper.selectById(userId);
+        if(user == null) {
+            throw new BusinessNotFoundException("该用户信息不存在，不能操作");
+        }
+
+        //2.查询此次有无有效更新，无有效更新返回400
+        boolean hasName = StringUtils.hasText(updateUserDTO.getRealName());
+        boolean hasDeptId = updateUserDTO.getDepartmentId() != null;
+        boolean hasStatus = updateUserDTO.getEnabled() != null;
+        if(!hasName && !hasDeptId && !hasStatus){
+            //啥都没传的话返回400
+            throw new BusinessBadRequestException("当前没传任何参数，请重新操做");
+        }
+        // 3. 部门存在性校验 → 400（只在本次要改部门时才查库）
+        if (hasDeptId && !updateUserDTO.getDepartmentId().equals(user.getDepartmentId())) {
+            Department dept = departmentMapper.selectById(updateUserDTO.getDepartmentId());
+            if (dept == null) {
+                throw new BusinessNotFoundException("该部门不存在");
+            }
+        }
+
+        //4.管理员保护性校验，管理员不得轻易改变自己账号的停用状态
+        Long currentUserId = (Long) SecurityContextHolder.getContext()
+                .getAuthentication().getPrincipal();
+
+        if (hasStatus && Boolean.FALSE.equals(updateUserDTO.getEnabled())
+                && Objects.equals(userId,currentUserId )) {
+            throw new BusinessBadRequestException("不能停用当前帐号");
+        }
+
+        //5.更新账号
+        User updateUser = new User();
+        updateUser.setId(userId);
+        if (hasName) {
+            updateUser.setRealName(updateUserDTO.getRealName());
+        }
+        if (hasDeptId) {
+            updateUser.setDepartmentId(updateUserDTO.getDepartmentId());
+        }
+        if (hasStatus) {
+            // enabled(Boolean) -> status(Integer)：true=1 启用，false=0 停用
+            updateUser.setStatus(Boolean.TRUE.equals(updateUserDTO.getEnabled()) ? 1 : 0);
+        }
+        userMapper.updateById(updateUser);
+
+        //6.将更新的信息返回成vo,为保证返回的信息时最新的信息，再做一次查表操作
+        User user1 = userMapper.selectById(userId);
+        return buildUserContext(user1);
     }
 
     //给用户信息封装为UserInfo

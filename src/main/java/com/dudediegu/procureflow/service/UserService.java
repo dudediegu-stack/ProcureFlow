@@ -1,6 +1,7 @@
 
 package com.dudediegu.procureflow.service;
 import com.dudediegu.procureflow.dto.CreateUserDTO;
+import com.dudediegu.procureflow.dto.UpdateUserDTO;
 import com.dudediegu.procureflow.dto.UpdateUserRolesDTO;
 import com.dudediegu.procureflow.vo.PageVO;
 import com.dudediegu.procureflow.vo.RoleVO;
@@ -28,6 +29,6 @@ public interface UserService {
     //查询用户详细信息
     UserInfoVO getUserDetail(Long userId, Long currentUserId, boolean isAdmin);
 
-
-
+    //更新用户信息
+    UserInfoVO updateUser(Long userId, UpdateUserDTO updateUserDTO);
 }
