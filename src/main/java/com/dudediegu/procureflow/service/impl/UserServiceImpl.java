@@ -258,6 +258,8 @@ public class UserServiceImpl implements UserService {
         return buildUserContext(user1);
     }
 
+
+
     //给用户信息封装为UserInfo
     private UserInfoVO buildUserContext(User user) {
         List<String> roleCodes = userMapper.selectByUserId(user.getId()).stream()

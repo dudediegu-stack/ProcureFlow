@@ -31,4 +31,6 @@ public interface UserService {
 
     //更新用户信息
     UserInfoVO updateUser(Long userId, UpdateUserDTO updateUserDTO);
+
+
 }
