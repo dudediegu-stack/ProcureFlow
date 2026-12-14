@@ -58,6 +58,12 @@ public class AuthServiceImpl implements AuthService {
             throw new BadCredentialsException("用户名或密码错误");
         }
 
+        //3.1如果用户名和密码都对了，核验该用户的状态对不对，停用状态接着抛401
+        if (!Integer.valueOf(1).equals(user.getStatus())) {
+            // 注意：这里故意复用密码错误的文案，不要写"账号已停用"
+            throw new BadCredentialsException("用户名或密码错误");
+        }
+
         // 4. 组装用户上下文（和 /auth/me 共用同一个方法，一处定义两处出口）
         UserInfoVO userContext = buildUserContext(user);
 

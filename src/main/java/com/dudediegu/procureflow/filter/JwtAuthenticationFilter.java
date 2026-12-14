@@ -1,5 +1,6 @@
 package com.dudediegu.procureflow.filter;
 
+import com.dudediegu.procureflow.entity.User;
 import com.dudediegu.procureflow.mapper.UserMapper;
 import com.dudediegu.procureflow.utils.JWTUtil;
 import com.dudediegu.procureflow.vo.RoleVO;
@@ -52,6 +53,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
             // 签发时 subject 存的是用户名，userId 在 claim 里；
             Long userId = jwtUtil.getUserId(token);
+
+            // 每次请求都按 id 重查用户：token 只证明"票是真的"，
+            // 账号还在不在、有没有被停用，必须以库里当前状态为准。
+            // 停用的账号不塞认证上下文，走下方与"伪造票"相同的出口：
+            // 请求继续传给 Security，由 anyRequest().authenticated() 拒绝，
+            // authenticationEntryPoint 统一回 401——停用即失效，旧票也不例外。
+            User user = userMapper.selectById(userId);
+            if (user == null || !Integer.valueOf(1).equals(user.getStatus())) {
+                SecurityContextHolder.clearContext();
+                filterChain.doFilter(request, response);
+                return;
+            }
 
             // 每次请求都从数据库查询最新角色（票只装身份，不装权限结论）
             List<RoleVO> roleList =
