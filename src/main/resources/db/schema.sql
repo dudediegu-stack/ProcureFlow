@@ -53,3 +53,66 @@ CREATE TABLE pf_user_role (
   UNIQUE KEY uk_user_role (user_id, role_id),
   KEY idx_user_role_role_id (role_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT '用户角色关联表';
+
+-- 商品表
+CREATE TABLE `pf_product` (
+  `id`         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+  `code`       VARCHAR(32)     NOT NULL                COMMENT '商品编码（业务标识）',
+  `name`       VARCHAR(100)    NOT NULL                COMMENT '商品名称',
+  `category`   VARCHAR(50)              DEFAULT NULL   COMMENT '商品分类（展示标签）',
+  `spec`       VARCHAR(200)             DEFAULT NULL   COMMENT '规格描述',
+  `enabled`    TINYINT UNSIGNED NOT NULL DEFAULT 1     COMMENT '是否可采购：1-可采购，0-停购',
+  `created_at` DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP                       COMMENT '创建时间',
+  `updated_at` DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_product_code` (`code`),
+  KEY `idx_product_category` (`category`),
+  KEY `idx_product_enabled` (`enabled`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='商品信息表';
+
+
+-- 采购申请主表
+CREATE TABLE pf_purchase_request (
+ id            BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ request_no    VARCHAR(32)  DEFAULT NULL COMMENT '单号，PR+6位id，插入后回填',
+ applicant_id  BIGINT UNSIGNED NOT NULL COMMENT '申请人，来自token不信前端',
+ department_id BIGINT UNSIGNED NOT NULL COMMENT '创建时申请人所属部门的快照',
+ reason        VARCHAR(500) NOT NULL COMMENT '申请原因',
+ expected_date DATE         NOT NULL COMMENT '期望到货日期',
+ status        VARCHAR(32)  NOT NULL DEFAULT 'DRAFT' COMMENT '状态枚举名',
+ created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ updated_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+ UNIQUE KEY uk_request_no (request_no),
+ KEY idx_applicant (applicant_id),
+ KEY idx_dept_status (department_id, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='采购申请主表';
+
+-- 采购申请明细表
+CREATE TABLE pf_purchase_request_item (
+  id                   BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  request_id           BIGINT UNSIGNED NOT NULL COMMENT '所属申请单',
+  product_id           BIGINT UNSIGNED NOT NULL COMMENT '商品档案引用',
+  product_code         VARCHAR(32)  NOT NULL COMMENT '创建时商品编码快照',
+  product_name         VARCHAR(100) NOT NULL COMMENT '创建时商品名称快照',
+  quantity             INT          NOT NULL COMMENT '申请数量，>0',
+  estimated_unit_price DECIMAL(12,2) NOT NULL COMMENT '预估单价',
+  ordered_quantity     INT          NOT NULL DEFAULT 0 COMMENT '已下单累计，禁止超过quantity',
+  remark               VARCHAR(200) DEFAULT NULL,
+  created_at           DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at           DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  KEY idx_request (request_id),
+  KEY idx_product (product_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='采购申请明细';
+
+-- 历史订单表，只增不减
+CREATE TABLE pf_approval_history (
+  id          BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  request_id  BIGINT UNSIGNED NOT NULL,
+  action      VARCHAR(32)  NOT NULL COMMENT 'SUBMIT/APPROVE/REJECT/CANCEL',
+  from_status VARCHAR(32)  NOT NULL COMMENT '迁移前状态',
+  to_status   VARCHAR(32)  NOT NULL COMMENT '迁移后状态',
+  operator_id BIGINT UNSIGNED NOT NULL COMMENT '操作人，来自token',
+  comment     VARCHAR(500) DEFAULT NULL COMMENT '审批意见/驳回原因/撤销原因',
+  created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_request (request_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='审批操作历史，只增不改';

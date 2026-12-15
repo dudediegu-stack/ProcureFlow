@@ -32,7 +32,7 @@ public class ProductServiceImpl implements ProductService {
 
         //1.编码重复返回409
         if(productMapper.countByCode(createProductDTO.getCode()) > 0) {
-            throw new DuplicateKeyException("该商品编码重复");
+            throw new BusinessConflictException("该商品编码重复");
         }
 
         //2.将创建信息插入到表中

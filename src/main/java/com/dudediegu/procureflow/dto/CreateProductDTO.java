@@ -15,7 +15,7 @@ public class CreateProductDTO {
     @NotBlank
     @Size(max = 32 ,message = "编码不能超过32位")
     private String code;
-    @NotNull
+    @NotBlank
     @Size(max = 100 ,message = "商品名称不能超过100位")
     private  String name;
 
