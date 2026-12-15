@@ -1,5 +1,6 @@
 package com.dudediegu.procureflow.vo;
 
+import com.dudediegu.procureflow.common.constant.PurchaseRequestStatus;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -15,7 +16,7 @@ import java.util.List;
 public class PurchaseRequestVO {
     private Long id;
     private String requestNo;
-    private String status;
+    private PurchaseRequestStatus status;
     private Long applicantId;
     private Long departmentId;
     private String reason;

@@ -1,6 +1,7 @@
 package com.dudediegu.procureflow.entity;
 
 import com.baomidou.mybatisplus.annotation.*;
+import com.dudediegu.procureflow.common.constant.PurchaseRequestStatus;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -16,9 +17,9 @@ public class ApprovalHistory {
     private Long id;
     private Long RequestId;
     private String action;
-    private String fromStatus;
-    private String toStatus;
-    private Long operator;
+    private PurchaseRequestStatus fromStatus;
+    private PurchaseRequestStatus toStatus;
+    private Long operatorId;
     private String comment;
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;

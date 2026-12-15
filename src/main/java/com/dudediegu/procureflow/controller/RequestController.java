@@ -7,10 +7,7 @@ import com.dudediegu.procureflow.vo.PurchaseRequestVO;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.Authentication;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 @RequestMapping("/api/purchase-requests")
 @RestController
@@ -26,6 +23,15 @@ public class RequestController {
         PurchaseRequestVO vo = requestService.purchaseRequests(createPurchaseRequestDTO,currentUserId);
         return Result.success(vo);
 
+    }
+
+    //2.草稿提交
+    @PostMapping("/{requestId}/submit")
+    public Result<PurchaseRequestVO> submitPurchaseRequest(@PathVariable Long requestId,
+                                                           Authentication authentication){
+        Long currentUserId = (Long) authentication.getPrincipal();
+        PurchaseRequestVO vo = requestService.submitPurchaseRequest(requestId,currentUserId);
+        return Result.success(vo);
     }
 
 }
