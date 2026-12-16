@@ -7,6 +7,8 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Update;
 
+import java.time.LocalDate;
+
 @Mapper
 public interface PurchaseRequestMapper extends BaseMapper<PurchaseRequest> {
 
@@ -15,4 +17,11 @@ public interface PurchaseRequestMapper extends BaseMapper<PurchaseRequest> {
     int updateStatusIfMatch(@Param("requestId") Long requestId,
                             @Param("fromStatus") PurchaseRequestStatus fromStatus,
                             @Param("toStatus") PurchaseRequestStatus toStatus);
+
+    //更新操作，DRAFT REJECTED -> DRAFT
+    @Update("update pf_purchase_request set reason=#{reason}, expected_date=#{expectedDate}, status='DRAFT' " +
+            "where id=#{requestId} and status in ('DRAFT','REJECTED')")
+    int updateDraftContentIfEditable(@Param("requestId") Long requestId,
+                                     @Param("reason") String reason,
+                                     @Param("expectedDate") LocalDate expectedDate);
 }

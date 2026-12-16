@@ -158,17 +158,17 @@
 
 ### GET `/purchase-requests`
 
-**主要作用：**分页查询采购申请；员工查看本人申请，主管查看授权部门申请，采购人员查看已批准且可下单申请。
+**主要作用：**分页查询采购申请，按角色收敛数据视野：员工只看本人申请（含草稿）；主管看本人+本部门（不含他人草稿）；采购看全部非草稿；管理员看全部。一人多角色取视野并集。
 
-查询参数：`keyword`、`status`、`departmentId`、`applicantId`、`createdFrom`、`createdTo`、`page`、`size`。
+查询参数：`keyword`（单号/申请原因模糊匹配）、`status`、`departmentId`、`applicantId`、`createdFrom`、`createdTo`、`page`、`size`。筛选条件只能缩小视野，不能突破角色范围；`departmentId`/`applicantId` 仅采购/管理员可用，员工/主管传入返回 403。列表只返回主单+申请人/部门名称+商品行数+预估总额（SQL 聚合），不含明细，防止逐单查明细的 N+1。默认按创建时间倒序（id DESC）。
 
 ### GET `/purchase-requests/{requestId}`
 
-**主要作用：**查看申请主单、商品明细、申请人和当前状态，供申请详情、审批和订单生成页面使用。
+**主要作用：**查看申请主单、商品明细、申请人/部门名称和当前状态，供申请详情、审批和订单生成页面使用。可见性与列表同一套视野规则：不可见时返回 404（防单据 id 探测）。明细按明细 id 升序。
 
 ### PUT `/purchase-requests/{requestId}`
 
-**主要作用：**修改本人尚未提交的草稿；仅 `DRAFT` 状态允许编辑。
+**主要作用：**修改本人的申请单内容；`DRAFT` 和 `REJECTED` 状态允许编辑，编辑成功后状态一律回到 `DRAFT`，可重新提交。仅申请人本人可编辑，其他状态返回 409。明细按 productId 做增/删/改差量更新，保留原明细 id。编辑不写审批历史。
 
 ### POST `/purchase-requests/{requestId}/submit`
 

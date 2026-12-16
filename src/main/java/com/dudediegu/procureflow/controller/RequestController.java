@@ -1,11 +1,15 @@
 package com.dudediegu.procureflow.controller;
 
 import com.dudediegu.procureflow.common.result.Result;
+import com.dudediegu.procureflow.dto.ApproveRequestDTO;
 import com.dudediegu.procureflow.dto.CreatePurchaseRequestDTO;
+import com.dudediegu.procureflow.dto.RejectRequestDTO;
+import com.dudediegu.procureflow.dto.UpdatePurchaseRequestDTO;
 import com.dudediegu.procureflow.service.RequestService;
 import com.dudediegu.procureflow.vo.PurchaseRequestVO;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -33,5 +37,43 @@ public class RequestController {
         PurchaseRequestVO vo = requestService.submitPurchaseRequest(requestId,currentUserId);
         return Result.success(vo);
     }
+
+    //3.同意申请
+    @PostMapping("/{requestId}/approve")
+    @PreAuthorize("hasRole('MANAGER')")
+    public Result<PurchaseRequestVO> approve(@PathVariable Long requestId,
+                                             @Valid @RequestBody(required = false) ApproveRequestDTO approveRequestDTO
+    , Authentication authentication){
+        Long currentUserId = (Long) authentication.getPrincipal();
+
+        PurchaseRequestVO vo = requestService.approve(requestId,approveRequestDTO,currentUserId);
+        return Result.success(vo);
+    }
+
+    //4.拒绝申请
+    @PostMapping("/{requestId}/reject")
+    @PreAuthorize("hasRole('MANAGER')")
+    public Result<PurchaseRequestVO> reject(@PathVariable Long requestId,
+                                             @Valid @RequestBody RejectRequestDTO RejectRequestDTO
+            , Authentication authentication){
+        Long currentUserId = (Long) authentication.getPrincipal();
+
+        PurchaseRequestVO vo = requestService.reject(requestId,RejectRequestDTO,currentUserId);
+        return Result.success(vo);
+    }
+
+    //5.重新编辑，指还处在DRAFT状态的申请单可以拿回来修改。或者被经理拒绝的申请单也可以拿回来修改，修改完后状态变DRAFT可重新提交
+    //这个业务不涉及历史表，点了提交后才进历史
+    @PutMapping("/{requestId}")
+    public Result<PurchaseRequestVO> updateRequest(@PathVariable Long requestId,
+                                                   @Valid @RequestBody UpdatePurchaseRequestDTO updatePurchaseRequestDTO,
+                                                   Authentication authentication){
+        Long currentUserId = (Long) authentication.getPrincipal();
+        PurchaseRequestVO vo = requestService.updateRequest(requestId,updatePurchaseRequestDTO,currentUserId);
+        return Result.success(vo);
+    }
+
+
+
 
 }

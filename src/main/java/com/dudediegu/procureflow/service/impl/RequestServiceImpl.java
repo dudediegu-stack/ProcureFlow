@@ -1,10 +1,14 @@
 package com.dudediegu.procureflow.service.impl;
 
 import com.dudediegu.procureflow.common.constant.ApprovalHistoryActionConstant;
+import com.dudediegu.procureflow.common.constant.PurchaseRequestStatus;
 import com.dudediegu.procureflow.common.exception.BusinessBadRequestException;
 import com.dudediegu.procureflow.common.exception.BusinessConflictException;
 import com.dudediegu.procureflow.common.exception.BusinessNotFoundException;
+import com.dudediegu.procureflow.dto.ApproveRequestDTO;
 import com.dudediegu.procureflow.dto.CreatePurchaseRequestDTO;
+import com.dudediegu.procureflow.dto.RejectRequestDTO;
+import com.dudediegu.procureflow.dto.UpdatePurchaseRequestDTO;
 import com.dudediegu.procureflow.entity.*;
 import com.dudediegu.procureflow.mapper.*;
 import com.dudediegu.procureflow.service.RequestService;
@@ -15,13 +19,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.stream.Collectors;
 
-import static com.dudediegu.procureflow.common.constant.PurchaseRequestStatus.DRAFT;
-import static com.dudediegu.procureflow.common.constant.PurchaseRequestStatus.PENDING_APPROVAL;
+import static com.dudediegu.procureflow.common.constant.PurchaseRequestStatus.*;
 
 @Service
 public class RequestServiceImpl implements RequestService {
@@ -181,7 +182,7 @@ public class RequestServiceImpl implements RequestService {
         int i = purchaseRequestMapper.updateStatusIfMatch(requestId, DRAFT, PENDING_APPROVAL);
         if(i == 0){
             //说明此时已经不是DRAFT了，更新没成功
-            throw new BusinessConflictException("订单状态异常请刷新重试！");
+            throw new BusinessConflictException("申请单状态异常请刷新重试！");
         }
         //6.插入历史表，其action为SUBMIT,涉及多表操作，要用事务
         ApprovalHistory approvalHistory = new ApprovalHistory();
@@ -193,17 +194,217 @@ public class RequestServiceImpl implements RequestService {
         approvalHistoryMapper.insert(approvalHistory);
 
         //7.最后封装vo,这里也可以复用上面逻辑
-        PurchaseRequestVO purchaseRequestVO = buildPurchaseRequestVO(purchaseRequest, purchaseRequestItems);
+        PurchaseRequest newPurchaseRequest = purchaseRequestMapper.selectById(requestId);
+        PurchaseRequestVO purchaseRequestVO = buildPurchaseRequestVO(newPurchaseRequest, purchaseRequestItems,PENDING_APPROVAL);
         return purchaseRequestVO;
 
     }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    //同意草稿单
+    public PurchaseRequestVO approve(Long requestId,ApproveRequestDTO approveRequestDTO,Long currentUserId) {
+        //1.先看申请单存不存在，不存在抛404；
+        PurchaseRequest purchaseRequest = purchaseRequestMapper.selectById(requestId);
+        if(purchaseRequest == null) {
+            throw new BusinessNotFoundException("该申请单不存在");
+        }
+        //2.跨部门审批的经理抛403
+        User user = userMapper.selectById(currentUserId);
+        if(!user.getDepartmentId().equals(purchaseRequest.getDepartmentId())) {
+            throw new AccessDeniedException("当前操作存在水平越权行为，已驳回");
+        }
+        //3.状态不是PENDING_APPROVAL，抛409；
+        PurchaseRequestStatus status = purchaseRequest.getStatus();
+        if(status != PENDING_APPROVAL){
+            throw new BusinessConflictException("当前申请单状态异常");
+        }
+
+        //4.确认无误后，历史表里新插一个，状态为APPROVE
+        int success = insertApprovalHistory(requestId, ApprovalHistoryActionConstant.APPROVAL_HISTORY_APPROVE, PENDING_APPROVAL,
+                APPROVED, currentUserId, approveRequestDTO.getComment());
+
+        //4.1没插入成功就说申请单异常，管他呢
+        if(success == 0){
+            throw new BusinessConflictException("申请单状态异常，历史申请单插入失败");
+        }
+
+        //5.同时改request的状态，status -> APPROVED
+        int success2 = purchaseRequestMapper.updateStatusIfMatch(requestId, PENDING_APPROVAL, APPROVED);
+        if(success2 == 0){
+            //6.并发竞争失败抛409；
+            throw new BusinessConflictException("申请单状态异常，申请单状态修改失败");
+        }
+
+        //7.组装返回vo
+        PurchaseRequest newPurchaseRequest = purchaseRequestMapper.selectById(requestId);
+        List<PurchaseRequestItem> purchaseRequestItems = purchaseRequestItemMapper.selectByRequestId(requestId);
+        PurchaseRequestVO purchaseRequestVO = buildPurchaseRequestVO(newPurchaseRequest, purchaseRequestItems, APPROVED);
+        return purchaseRequestVO;
+
+
+    }
+
+    @Override
+    //拒绝草稿单
+    @Transactional(rollbackFor = Exception.class)
+    public PurchaseRequestVO reject(Long requestId, RejectRequestDTO rejectRequestDTO, Long currentUserId) {
+        //和上面逻辑差不多，属于双生接口
+        //1.先看申请单存不存在，不存在抛404；
+        PurchaseRequest purchaseRequest = purchaseRequestMapper.selectById(requestId);
+        if(purchaseRequest == null) {
+            throw new BusinessNotFoundException("该申请单不存在");
+        }
+        //2.跨部门审批的经理抛403
+        User user = userMapper.selectById(currentUserId);
+        if(!user.getDepartmentId().equals(purchaseRequest.getDepartmentId()) ) {
+            throw new AccessDeniedException("当前操作存在水平越权行为，已驳回");
+        }
+        //3.状态不是PENDING_APPROVAL，抛409；
+        PurchaseRequestStatus status = purchaseRequest.getStatus();
+        if(status != PENDING_APPROVAL){
+            throw new BusinessConflictException("当前申请单状态异常");
+        }
+
+        //4.确认无误后，历史表里新插一个，状态为REJECT
+        int success = insertApprovalHistory(requestId, ApprovalHistoryActionConstant.APPROVAL_HISTORY_REJECT, PENDING_APPROVAL,
+                REJECTED, currentUserId, rejectRequestDTO.getComment());
+
+        //4.1没插入成功就说申请单异常，管他呢
+        if(success == 0){
+            throw new BusinessConflictException("申请单状态异常，历史申请单插入失败");
+        }
+
+        //5.同时改request的状态，status -> REJECT
+        int success2 = purchaseRequestMapper.updateStatusIfMatch(requestId, PENDING_APPROVAL, REJECTED);
+        if(success2 == 0){
+            //6.并发竞争失败抛409；
+            throw new BusinessConflictException("申请单状态异常，申请单状态修改失败");
+        }
+
+        //7.组装返回vo
+        PurchaseRequest newPurchaseRequest = purchaseRequestMapper.selectById(requestId);
+        List<PurchaseRequestItem> purchaseRequestItems = purchaseRequestItemMapper.selectByRequestId(requestId);
+        PurchaseRequestVO purchaseRequestVO = buildPurchaseRequestVO(newPurchaseRequest, purchaseRequestItems, REJECTED);
+        return purchaseRequestVO;
+
+        //逻辑基本一模一样，三分钟就写完了最爽的一个接口
+
+
+    }
+
+    @Override
+    //修改草稿单
+    @Transactional(rollbackFor = Exception.class)
+    public PurchaseRequestVO updateRequest(Long requestId, UpdatePurchaseRequestDTO updatePurchaseRequestDTO, Long currentUserId) {
+        //1.单不存在，抛404
+        PurchaseRequest purchaseRequest = purchaseRequestMapper.selectById(requestId);
+        if(purchaseRequest == null) {
+            throw new BusinessNotFoundException("该申请单不存在");
+        }
+        //2.改别人的单403
+        if(!purchaseRequest.getApplicantId().equals(currentUserId)) {
+            throw new AccessDeniedException("当前权限不足，无法操作");
+        }
+        //3.申请单的状态不是DRAFT REJECTED 抛409
+        if(purchaseRequest.getStatus() != DRAFT && purchaseRequest.getStatus() != REJECTED) {
+            throw new BusinessConflictException("当前申请单状态错误，请重新操作");
+        }
+
+        //4.更改申请表的状态统一回归到DRAFT上
+        int success = purchaseRequestMapper.updateDraftContentIfEditable(requestId, updatePurchaseRequestDTO.getReason(), updatePurchaseRequestDTO.getExpectedDate());
+
+        if(success == 0){
+            throw new BusinessConflictException("申请单状态错误，请重新核对");
+        }
+
+        //5.审查明细单是否合法
+        //5.1 明细去重校验：items 里 productId 重复 → 400（同一种商品写两行没有业务意义，
+        List<UpdatePurchaseRequestDTO.PurchaseRequestItemDTO> newItems = updatePurchaseRequestDTO.getItems();
+        List<Long> productIds = newItems.stream().map(UpdatePurchaseRequestDTO.PurchaseRequestItemDTO::getProductId)
+                .collect(Collectors.toList());
+
+        if (productIds.size() != productIds.stream().distinct().count()) {
+            throw new BusinessBadRequestException("商品重复，请重新上传");
+        }
+
+        //5.2 商品校验：把 items 的 productId 收集起来一次查库,内部已经校验
+        Map<Long, Product> productMap = verifyItem(productIds);
+        //5.3根据requestId查到明细表中的原数据，和这次的productId一一比对
+        //算出新增的，删除的，更新的，不变的就不管它了，让后一一操作
+        //卧槽这个接口中最复杂的一部分
+        //5.3.1删除没有的
+        List<PurchaseRequestItem> oldItems = purchaseRequestItemMapper.selectByRequestId(requestId);
+        //拿旧的里面的商品ids
+        Map<Long, PurchaseRequestItem> oldItemMap =
+                oldItems.stream().collect(Collectors.toMap(PurchaseRequestItem::getProductId, item -> item, (a, b) -> a));
+        Set<Long> newProductIds = newItems.stream().map(UpdatePurchaseRequestDTO.PurchaseRequestItemDTO::getProductId).collect(Collectors.toSet());
+
+        List<Long> toDeleteItem = oldItems.stream().filter(old -> !newProductIds.contains(old.getProductId()))
+                .map(PurchaseRequestItem::getId).collect(Collectors.toList());
+        if(!toDeleteItem.isEmpty() ) {
+            purchaseRequestItemMapper.deleteByIds(toDeleteItem);
+        }
+
+        //5.3.2 待新增和待更新
+        List<PurchaseRequestItem> toInsertList = new ArrayList<>();
+        List<PurchaseRequestItem> toUpdateList = new ArrayList<>();
+
+        for (UpdatePurchaseRequestDTO.PurchaseRequestItemDTO itemDTO : newItems) {
+            Product product = productMap.get(itemDTO.getProductId());   // 4.2 已校验存在且在售，必不为 null
+            PurchaseRequestItem oldItem = oldItemMap.get(itemDTO.getProductId());
+
+            if (oldItem == null) {
+                // 新增：需要补齐 productCode / productName 快照
+                PurchaseRequestItem newItem = new PurchaseRequestItem();
+                newItem.setRequestId(requestId);
+                newItem.setProductId(product.getId());
+                newItem.setProductCode(product.getCode());
+                newItem.setProductName(product.getName());
+                newItem.setQuantity(itemDTO.getQuantity());
+                newItem.setEstimatedUnitPrice(itemDTO.getEstimatedUnitPrice());
+                newItem.setOrderedQuantity(0);                          // 尚未下单
+                newItem.setRemark(itemDTO.getRemark());
+                toInsertList.add(newItem);
+            } else {
+                // 更新：字段完全一致则跳过，省一次 SQL
+                boolean unchanged = Objects.equals(oldItem.getQuantity(), itemDTO.getQuantity())
+                        && oldItem.getEstimatedUnitPrice() != null
+                        && oldItem.getEstimatedUnitPrice().compareTo(itemDTO.getEstimatedUnitPrice()) == 0
+                        && Objects.equals(oldItem.getRemark(), itemDTO.getRemark());
+                if (unchanged) {
+                    continue;
+                }
+                // 注意：用旧记录的 id 做主键，只覆盖可变字段
+                oldItem.setQuantity(itemDTO.getQuantity());
+                oldItem.setEstimatedUnitPrice(itemDTO.getEstimatedUnitPrice());
+                oldItem.setRemark(itemDTO.getRemark());
+                // productCode / productName 是下单时的快照，商品改名了也不回写，保持历史一致性
+                toUpdateList.add(oldItem);
+            }
+        }
+
+        // 批量插入（BaseMapper 没有批量方法，逐条 insert；量大可换自定义 foreach SQL）
+        toInsertList.forEach(purchaseRequestItemMapper::insert);
+        // 批量更新
+        toUpdateList.forEach(purchaseRequestItemMapper::updateById);
+
+
+        //6.组装返回vo
+        //重新查一次明细
+        PurchaseRequest newPurchaseRequest = purchaseRequestMapper.selectById(requestId);
+        List<PurchaseRequestItem> finalItems = purchaseRequestItemMapper.selectByRequestId(requestId);
+        PurchaseRequestVO purchaseRequestVO = buildPurchaseRequestVO(newPurchaseRequest, finalItems, DRAFT);
+        return purchaseRequestVO;
+    }
+
     private PurchaseRequestVO buildPurchaseRequestVO(PurchaseRequest purchaseRequest,
-                                                     List<PurchaseRequestItem> items) {
+                                                     List<PurchaseRequestItem> items, PurchaseRequestStatus status) {
         PurchaseRequestVO vo = new PurchaseRequestVO();
         vo.setId(purchaseRequest.getId());
         vo.setRequestNo(purchaseRequest.getRequestNo());
         // 枚举转字符串，如果实体里 status 已经是 String 就去掉 .name()
-        vo.setStatus(PENDING_APPROVAL);
+        vo.setStatus(status);
         vo.setApplicantId(purchaseRequest.getApplicantId());
         vo.setDepartmentId(purchaseRequest.getDepartmentId());
         vo.setReason(purchaseRequest.getReason());
@@ -229,4 +430,20 @@ public class RequestServiceImpl implements RequestService {
         vo.setItems(itemVOList);
         return vo;
     }
+
+    //修改历史表的状态
+    private int insertApprovalHistory(Long requestId,String action,PurchaseRequestStatus fromStatus,
+    PurchaseRequestStatus toStatus,Long operatorId,String comment){
+        ApprovalHistory approvalHistory = new ApprovalHistory();
+        approvalHistory.setRequestId(requestId);
+        approvalHistory.setAction(action);
+        approvalHistory.setFromStatus(fromStatus);
+        approvalHistory.setToStatus(toStatus);
+        approvalHistory.setOperatorId(operatorId);
+        approvalHistory.setComment(comment);
+        int insert = approvalHistoryMapper.insert(approvalHistory);
+        return insert;
+    }
+
+
 }

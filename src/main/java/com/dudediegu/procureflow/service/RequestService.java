@@ -1,6 +1,9 @@
 package com.dudediegu.procureflow.service;
 
+import com.dudediegu.procureflow.dto.ApproveRequestDTO;
 import com.dudediegu.procureflow.dto.CreatePurchaseRequestDTO;
+import com.dudediegu.procureflow.dto.RejectRequestDTO;
+import com.dudediegu.procureflow.dto.UpdatePurchaseRequestDTO;
 import com.dudediegu.procureflow.vo.PurchaseRequestVO;
 
 public interface RequestService {
@@ -10,4 +13,13 @@ public interface RequestService {
 
     //提交草稿单
     PurchaseRequestVO submitPurchaseRequest(Long requestId, Long currentUserId);
+
+    //同意草稿单
+    PurchaseRequestVO approve(Long requestId,ApproveRequestDTO approveRequestDTO,Long currentUserId);
+
+    //拒绝草稿单
+    PurchaseRequestVO reject(Long requestId, RejectRequestDTO rejectRequestDTO, Long currentUserId);
+
+    //修改草稿单
+    PurchaseRequestVO updateRequest(Long requestId, UpdatePurchaseRequestDTO updatePurchaseRequestDTO, Long currentUserId);
 }
