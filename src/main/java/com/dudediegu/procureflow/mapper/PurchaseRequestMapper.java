@@ -3,8 +3,10 @@ package com.dudediegu.procureflow.mapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.dudediegu.procureflow.common.constant.PurchaseRequestStatus;
 import com.dudediegu.procureflow.entity.PurchaseRequest;
+import com.dudediegu.procureflow.vo.RequestOwnerVO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
 import java.time.LocalDate;
@@ -24,4 +26,15 @@ public interface PurchaseRequestMapper extends BaseMapper<PurchaseRequest> {
     int updateDraftContentIfEditable(@Param("requestId") Long requestId,
                                      @Param("reason") String reason,
                                      @Param("expectedDate") LocalDate expectedDate);
+
+    //返回操作者的名字和部门名
+    @Select("""
+        SELECT 
+            (SELECT real_name FROM pf_user WHERE id = #{userId}) AS userName,
+            (SELECT name FROM pf_department WHERE id = #{departmentId}) AS departmentName
+        """)
+    RequestOwnerVO getByUserIdAndDepartmentId(@Param("userId") Long userId,
+                               @Param("departmentId") Long departmentId);
+
+
 }

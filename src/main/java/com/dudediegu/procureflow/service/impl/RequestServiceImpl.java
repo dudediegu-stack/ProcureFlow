@@ -1,7 +1,9 @@
 package com.dudediegu.procureflow.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.dudediegu.procureflow.common.constant.ApprovalHistoryActionConstant;
 import com.dudediegu.procureflow.common.constant.PurchaseRequestStatus;
+import com.dudediegu.procureflow.common.constant.RolesConstant;
 import com.dudediegu.procureflow.common.exception.BusinessBadRequestException;
 import com.dudediegu.procureflow.common.exception.BusinessConflictException;
 import com.dudediegu.procureflow.common.exception.BusinessNotFoundException;
@@ -13,6 +15,8 @@ import com.dudediegu.procureflow.entity.*;
 import com.dudediegu.procureflow.mapper.*;
 import com.dudediegu.procureflow.service.RequestService;
 import com.dudediegu.procureflow.vo.PurchaseRequestVO;
+import com.dudediegu.procureflow.vo.RequestOwnerVO;
+import com.dudediegu.procureflow.vo.RoleVO;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -389,7 +393,6 @@ public class RequestServiceImpl implements RequestService {
         // 批量更新
         toUpdateList.forEach(purchaseRequestItemMapper::updateById);
 
-
         //6.组装返回vo
         //重新查一次明细
         PurchaseRequest newPurchaseRequest = purchaseRequestMapper.selectById(requestId);
@@ -397,6 +400,54 @@ public class RequestServiceImpl implements RequestService {
         PurchaseRequestVO purchaseRequestVO = buildPurchaseRequestVO(newPurchaseRequest, finalItems, DRAFT);
         return purchaseRequestVO;
     }
+
+    @Override
+    //查看我的明细
+    public PurchaseRequestVO viewItem(Long requestId, Long currentUserId) {
+        //1.查主单看存不存在 不存在 -> 404
+        PurchaseRequest purchaseRequest = purchaseRequestMapper.selectById(requestId);
+        if(purchaseRequest == null) {
+            throw new BusinessNotFoundException("当前申请单不存在");
+        }
+        //2.拿当前操作者的角色列表，看该单其可不可见  不可见 -> 404;
+        List<RoleVO> roleVOS = userMapper.selectByUserId(currentUserId);
+        Long departmentId = userMapper.selectDepartmentIdByUserId(currentUserId);
+        LambdaQueryWrapper<PurchaseRequest> queryWrapper = new LambdaQueryWrapper<>();
+        //2.1先把申请单的id相等匹配上
+        queryWrapper.eq(PurchaseRequest::getId, requestId);
+        //2.2拼一下sql语句
+        applyVision(queryWrapper,roleVOS,currentUserId,departmentId);
+
+        PurchaseRequest purchaseRequest1 = purchaseRequestMapper.selectOne(queryWrapper);
+        //2.3根据拼的sql看当前账号操作者有没有权限看这个明细，没有的话抛404
+        if(purchaseRequest1 == null) {
+            throw new BusinessNotFoundException("当前权限不足，无权查看");
+        }
+
+
+        //3.查明细,直接用以前的方法
+        //读路径不做商品校验：停用/下架是写路径（创建/提交/编辑）的拦截，
+        //历史单据里含已停用商品也必须能看，否则员工连自己的单都打不开
+        List<PurchaseRequestItem> purchaseRequestItems = purchaseRequestItemMapper.selectByRequestId(requestId);
+
+
+        //4.查申请人姓名和部门名，优化成一条sql
+        //查的是"这张单的申请人"的姓名和部门（用主单快照），不是当前登录人自己的
+        RequestOwnerVO userAndDepartmentName = purchaseRequestMapper.getByUserIdAndDepartmentId(
+                purchaseRequest.getApplicantId(), purchaseRequest.getDepartmentId());
+
+
+        //5.组装vo,这里注意传的参数从哪里取，而且这次的vo和之前多了两个字段，即上面查出来的
+        //虽然这里没动request，但还是重新返回一下意思意思吧
+        PurchaseRequest newPurchaseRequest = purchaseRequestMapper.selectById(requestId);
+        PurchaseRequestVO vo = buildPurchaseRequestVO(newPurchaseRequest, purchaseRequestItems, newPurchaseRequest.getStatus());
+        vo.setUserName(userAndDepartmentName.getUserName());
+        vo.setDepartmentName(userAndDepartmentName.getDepartmentName());
+        return vo;
+
+    }
+
+
 
     private PurchaseRequestVO buildPurchaseRequestVO(PurchaseRequest purchaseRequest,
                                                      List<PurchaseRequestItem> items, PurchaseRequestStatus status) {
@@ -443,6 +494,50 @@ public class RequestServiceImpl implements RequestService {
         approvalHistory.setComment(comment);
         int insert = approvalHistoryMapper.insert(approvalHistory);
         return insert;
+    }
+
+    //判断视野
+    private void applyVision(LambdaQueryWrapper<PurchaseRequest> queryWrapper, List<RoleVO> roleVOS, Long currentUserId, Long departmentId) {
+        //1.如果角色里有admin不用拼了，直接就能看
+        List<String> roleCodes = roleVOS.stream().map(RoleVO::getCode).collect(Collectors.toList());
+        if(roleCodes.contains(RolesConstant.ROLES_ADMIN)){
+            return;
+        }
+
+        //2.我要开始拼条件了
+        //外面已经拼了一个申请单的id接下来要用and
+        queryWrapper.and(w -> {
+            //作为一个开关，防止最后什么角色都没命中，却看到了信息
+            boolean first = true;
+            if(roleCodes.contains(RolesConstant.ROLES_EMPLOYEE)){
+                //这个只能看id是自己的全部状态
+                w.or(vision -> vision.eq(PurchaseRequest::getApplicantId, currentUserId));
+                first = false;
+            }
+
+            if(roleCodes.contains(RolesConstant.ROLES_MANAGER)){
+                //自己的单全部状态可看；本部门的单只能看非DRAFT（自己的草稿例外）
+                //注意："本部门"和"非草稿"是 AND 关系，必须嵌套在一个 or 分支里，
+                //拆成两个平行 or 会让经理看到全公司的非草稿单（视野击穿）
+                w.or(vision -> vision.eq(PurchaseRequest::getApplicantId, currentUserId));
+                w.or(vision -> vision.eq(PurchaseRequest::getDepartmentId, departmentId)
+                        .and(inner -> inner.ne(PurchaseRequest::getStatus, DRAFT)
+                                .or().eq(PurchaseRequest::getApplicantId, currentUserId)));
+                first = false;
+            }
+
+            if(roleCodes.contains(RolesConstant.ROLES_PURCHASER)){
+                //这个可以看其他的三种状态APPROVED PARTIALLY_ORDERED,
+                //    ORDERED
+                w.or(vision -> vision.in(PurchaseRequest::getStatus,APPROVED,PARTIALLY_ORDERED ,ORDERED));
+                first = false;
+            }
+
+            //如果三种状态都没命中，拼一个错误的条件，防止没资格的人看到信息
+            if(first){
+                w.apply("1 = 0");
+            }
+        });
     }
 
 

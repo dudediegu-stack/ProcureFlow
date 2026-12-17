@@ -73,6 +73,17 @@ public class RequestController {
         return Result.success(vo);
     }
 
+    //6.查看我的明细,不同角色看到的东西不同
+    //员工只能看草稿
+    //主管不能看出自己以外的草稿，并且只能看本部门的
+    //采购只能看已经同意过申请的
+    @GetMapping("/{requestId}")
+    public Result<PurchaseRequestVO> viewItem(@PathVariable Long requestId,Authentication authentication){
+        Long currentUserId = (Long) authentication.getPrincipal();
+        PurchaseRequestVO vo = requestService.viewItem(requestId,currentUserId);
+        return Result.success(vo);
+    }
+
 
 
 

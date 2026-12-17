@@ -34,6 +34,10 @@ public interface UserMapper extends BaseMapper<User> {
     //根据id查询用户的角色
     List<UserRoleRow> selectRolesByUserIds(@Param("userIds") List<Long> userIds);
 
+    //根据角色查部门id
+    @Select("select department_id from pf_user where id = #{userId}")
+    Long selectDepartmentIdByUserId(Long userId);
+
 
 
 }

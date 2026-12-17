@@ -22,4 +22,7 @@ public interface RequestService {
 
     //修改草稿单
     PurchaseRequestVO updateRequest(Long requestId, UpdatePurchaseRequestDTO updatePurchaseRequestDTO, Long currentUserId);
+
+    //查看我的明细
+    PurchaseRequestVO viewItem(Long requestId, Long currentUserId);
 }

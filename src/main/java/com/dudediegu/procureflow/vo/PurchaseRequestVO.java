@@ -17,6 +17,12 @@ public class PurchaseRequestVO {
     private Long id;
     private String requestNo;
     private PurchaseRequestStatus status;
+
+    //6.第六个接口新加我的明细
+    private String userName;
+    private String departmentName;
+
+
     private Long applicantId;
     private Long departmentId;
     private String reason;
