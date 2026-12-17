@@ -6,12 +6,17 @@ import com.dudediegu.procureflow.dto.CreatePurchaseRequestDTO;
 import com.dudediegu.procureflow.dto.RejectRequestDTO;
 import com.dudediegu.procureflow.dto.UpdatePurchaseRequestDTO;
 import com.dudediegu.procureflow.service.RequestService;
+import com.dudediegu.procureflow.vo.PageVO;
+import com.dudediegu.procureflow.vo.PurchaseRequestItemVO;
 import com.dudediegu.procureflow.vo.PurchaseRequestVO;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+
+import java.time.LocalDate;
 
 @RequestMapping("/api/purchase-requests")
 @RestController
@@ -81,6 +86,27 @@ public class RequestController {
     public Result<PurchaseRequestVO> viewItem(@PathVariable Long requestId,Authentication authentication){
         Long currentUserId = (Long) authentication.getPrincipal();
         PurchaseRequestVO vo = requestService.viewItem(requestId,currentUserId);
+        return Result.success(vo);
+    }
+
+    //7.分页查询
+    //我的申请"页（员工）、"待我审批"页（经理）、"采购工作台"（采购）——三个页面调的是同一个接口，靠登录身份自动给出不同数据
+    @GetMapping
+    public Result<PageVO<PurchaseRequestItemVO>> list(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) Long departmentId,
+            @RequestParam(required = false) Long applicantId,
+            @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate createdFrom,
+            @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate createdTo,
+            @RequestParam(defaultValue = "1") Integer page,
+            @RequestParam(defaultValue = "10") Integer size,
+             Authentication authentication
+    ){
+        Long currentUserId = (Long) authentication.getPrincipal();
+        PageVO<PurchaseRequestItemVO> vo = requestService.list(keyword,status,departmentId,applicantId,
+                createdFrom,createdTo,page,size,currentUserId);
+
         return Result.success(vo);
     }
 

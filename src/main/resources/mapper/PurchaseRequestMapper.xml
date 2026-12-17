@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.dudediegu.procureflow.mapper.PurchaseRequestMapper">
+
+
+    <select id="selectRequestPage" resultType="com.dudediegu.procureflow.vo.PurchaseRequestItemVO">
+        SELECT
+        r.id,
+        r.request_no,
+        r.status,
+        r.applicant_id,
+        u.real_name AS applicant_name,
+        r.department_id,
+        d.name AS department_name,
+        r.reason,
+        r.expected_date,
+        r.created_at,
+        COUNT(i.id) AS item_count,
+        COALESCE(SUM(i.quantity * i.estimated_unit_price), 0) AS total_amount
+        FROM pf_purchase_request r
+        LEFT JOIN pf_user u ON u.id = r.applicant_id
+        LEFT JOIN pf_department d ON d.id = r.department_id
+        LEFT JOIN pf_purchase_request_item i ON i.request_id = r.id
+        <where>
+            <!-- 视野条件 -->
+            <if test="!admin">
+                AND (
+                <trim prefixOverrides="OR">
+                    <if test="employee">
+                        r.applicant_id = #{currentUserId}
+                    </if>
+                    <if test="manager">
+                        OR (r.department_id = #{currentDeptId} AND (r.status != 'DRAFT' OR r.applicant_id = #{currentUserId}))
+                    </if>
+                    <if test="purchaser">
+                        OR r.status IN ('APPROVED','PARTIALLY_ORDERED','ORDERED')
+                    </if>
+                </trim>
+                )
+            </if>
+
+            <!-- 筛选条件 -->
+            <if test="keyword != null and keyword != ''">
+                AND (r.request_no LIKE CONCAT('%', #{keyword}, '%')
+                OR r.reason LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="status != null and status != ''">
+                AND r.status = #{status}
+            </if>
+            <if test="departmentId != null">
+                AND r.department_id = #{departmentId}
+            </if>
+            <if test="applicantId != null">
+                AND r.applicant_id = #{applicantId}
+            </if>
+            <if test="createdFrom != null">
+                AND r.created_at &gt;= #{createdFrom}
+            </if>
+            <if test="createdTo != null">
+                <!-- created_at 是 DATETIME，#{createdTo} 是 LocalDate（当天午夜00:00:00），
+                     直接 <= 会丢掉 to 当天创建的单据；DATE() 截掉时分秒再比，闭区间才成立。
+                     代价：DATE() 包住列吃不到 created_at 索引，数据量大时改传 createdTo+1天 用 < -->
+                AND DATE(r.created_at) &lt;= #{createdTo}
+            </if>
+        </where>
+        GROUP BY r.id
+        ORDER BY r.id DESC
+
+    </select>
+</mapper>

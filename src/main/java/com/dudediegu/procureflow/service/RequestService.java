@@ -4,7 +4,11 @@ import com.dudediegu.procureflow.dto.ApproveRequestDTO;
 import com.dudediegu.procureflow.dto.CreatePurchaseRequestDTO;
 import com.dudediegu.procureflow.dto.RejectRequestDTO;
 import com.dudediegu.procureflow.dto.UpdatePurchaseRequestDTO;
+import com.dudediegu.procureflow.vo.PageVO;
+import com.dudediegu.procureflow.vo.PurchaseRequestItemVO;
 import com.dudediegu.procureflow.vo.PurchaseRequestVO;
+
+import java.time.LocalDate;
 
 public interface RequestService {
 
@@ -25,4 +29,7 @@ public interface RequestService {
 
     //查看我的明细
     PurchaseRequestVO viewItem(Long requestId, Long currentUserId);
+
+    //分页查询
+    PageVO<PurchaseRequestItemVO> list(String keyword, String status, Long departmentId, Long applicantId, LocalDate createdFrom, LocalDate createdTo, Integer page, Integer size, Long currentUserId);
 }

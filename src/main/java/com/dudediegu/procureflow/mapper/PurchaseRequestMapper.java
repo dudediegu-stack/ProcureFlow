@@ -1,8 +1,10 @@
 package com.dudediegu.procureflow.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.dudediegu.procureflow.common.constant.PurchaseRequestStatus;
 import com.dudediegu.procureflow.entity.PurchaseRequest;
+import com.dudediegu.procureflow.vo.PurchaseRequestItemVO;
 import com.dudediegu.procureflow.vo.RequestOwnerVO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -37,4 +39,19 @@ public interface PurchaseRequestMapper extends BaseMapper<PurchaseRequest> {
                                @Param("departmentId") Long departmentId);
 
 
+    //分页查询，需要权限视野
+    IPage<PurchaseRequestItemVO> selectRequestPage(IPage<?> page,
+                                                   @Param("keyword") String keyword,
+                                                   @Param("status") String status,
+                                                   @Param("departmentId") Long departmentId,
+                                                   @Param("applicantId") Long applicantId,
+                                                   @Param("createdFrom") LocalDate createdFrom,
+                                                   @Param("createdTo") LocalDate createdTo,
+                                                   @Param("admin") boolean admin,
+                                                   @Param("employee") boolean employee,
+                                                   @Param("manager") boolean manager,
+                                                   @Param("purchaser") boolean purchaser,
+                                                   @Param("currentUserId") Long currentUserId,
+                                                   @Param("currentDeptId") Long currentDeptId
+    );
 }

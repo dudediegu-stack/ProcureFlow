@@ -1,6 +1,8 @@
 package com.dudediegu.procureflow.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.dudediegu.procureflow.common.constant.ApprovalHistoryActionConstant;
 import com.dudediegu.procureflow.common.constant.PurchaseRequestStatus;
 import com.dudediegu.procureflow.common.constant.RolesConstant;
@@ -14,15 +16,15 @@ import com.dudediegu.procureflow.dto.UpdatePurchaseRequestDTO;
 import com.dudediegu.procureflow.entity.*;
 import com.dudediegu.procureflow.mapper.*;
 import com.dudediegu.procureflow.service.RequestService;
-import com.dudediegu.procureflow.vo.PurchaseRequestVO;
-import com.dudediegu.procureflow.vo.RequestOwnerVO;
-import com.dudediegu.procureflow.vo.RoleVO;
+import com.dudediegu.procureflow.vo.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 
+import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -40,6 +42,11 @@ public class RequestServiceImpl implements RequestService {
     private PurchaseRequestItemMapper purchaseRequestItemMapper;
     @Autowired
     private ApprovalHistoryMapper approvalHistoryMapper;
+
+
+    private static final int MAX_PAGE_SIZE = 100;
+    @Autowired
+    private DepartmentMapper departmentMapper;
 
     //用户创建草稿单
     @Transactional
@@ -447,6 +454,71 @@ public class RequestServiceImpl implements RequestService {
 
     }
 
+    @Override
+    //分页查询
+    public PageVO<PurchaseRequestItemVO> list(String    keyword,
+                                              String    status,
+                                              Long      departmentId,
+                                              Long      applicantId,
+                                              LocalDate createdFrom,
+                                              LocalDate createdTo,
+                                              Integer   page,
+                                              Integer   size,
+                                              Long      currentUserId) {
+        //1.先判断页数
+        int pageNum = (page == null || page < 1) ? 1 : page;
+        int pageSize = (size == null || size < 1) ? 10 : Math.min(size,MAX_PAGE_SIZE);
+
+        //2.如果status不是传的枚举状态，抛非法400
+        if(status != null){
+            try {
+                PurchaseRequestStatus.valueOf(status);
+            } catch (IllegalArgumentException e) {
+                throw new BusinessBadRequestException("当前状态不合法");
+            }
+        }
+        //3.其他角色默认查本部门的，如果departmentId不为空只有admin和purchaser可以用，否则报403；
+        List<RoleVO> roleVOS = userMapper.selectByUserId(currentUserId);
+        Set<String> roleCodes = roleVOS.stream().map(RoleVO::getCode).collect(Collectors.toSet());
+        Long currentDepartmentId = userMapper.selectDepartmentIdByUserId(currentUserId);
+        //4.applicantId 同上
+
+        boolean isAdmin     = roleCodes.contains(RolesConstant.ROLES_ADMIN);
+        boolean isEmployee  = roleCodes.contains(RolesConstant.ROLES_EMPLOYEE);
+        boolean isManager   = roleCodes.contains(RolesConstant.ROLES_MANAGER);
+        boolean isPurchaser = roleCodes.contains(RolesConstant.ROLES_PURCHASER);
+        if(!isAdmin && !isPurchaser){
+            if(departmentId != null || applicantId != null){
+                throw new AccessDeniedException("老弟你权限够吗，你就查询？？？");
+            }
+        }
+
+
+        //5.createdFrom createdTo应该是闭区间，否则报非法400；
+        if (createdFrom != null && createdTo != null && createdFrom.isAfter(createdTo)) {
+            throw new BusinessBadRequestException("老弟检查一下时间");
+        }
+
+        //6.单页最大不超过100条
+        IPage<?> pageParam = new Page<>(pageNum, pageSize);
+        IPage<PurchaseRequestItemVO> result = purchaseRequestMapper.selectRequestPage(
+                pageParam,
+                keyword,
+                status,
+                departmentId,
+                applicantId,
+                createdFrom,
+                createdTo,
+                isAdmin,
+                isEmployee,
+                isManager,
+                isPurchaser,
+                currentUserId,
+                currentDepartmentId
+        );
+        return PageVO.of(result);
+
+    }
 
 
     private PurchaseRequestVO buildPurchaseRequestVO(PurchaseRequest purchaseRequest,
