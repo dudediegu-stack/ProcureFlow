@@ -9,10 +9,7 @@ import com.dudediegu.procureflow.common.constant.RolesConstant;
 import com.dudediegu.procureflow.common.exception.BusinessBadRequestException;
 import com.dudediegu.procureflow.common.exception.BusinessConflictException;
 import com.dudediegu.procureflow.common.exception.BusinessNotFoundException;
-import com.dudediegu.procureflow.dto.ApproveRequestDTO;
-import com.dudediegu.procureflow.dto.CreatePurchaseRequestDTO;
-import com.dudediegu.procureflow.dto.RejectRequestDTO;
-import com.dudediegu.procureflow.dto.UpdatePurchaseRequestDTO;
+import com.dudediegu.procureflow.dto.*;
 import com.dudediegu.procureflow.entity.*;
 import com.dudediegu.procureflow.mapper.*;
 import com.dudediegu.procureflow.service.RequestService;
@@ -21,7 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.util.StringUtils;
+
 
 
 import java.time.LocalDate;
@@ -520,6 +517,52 @@ public class RequestServiceImpl implements RequestService {
 
     }
 
+    @Override
+    //撤销接口
+    @Transactional
+    public PurchaseRequestVO cancel(Long requestId, CancelRequestDTO cancelRequestDTO, Long currentUserId) {
+        //1.request不存在 404
+        PurchaseRequest purchaseRequest = purchaseRequestMapper.selectById(requestId);
+        if(purchaseRequest == null) {
+            throw new BusinessNotFoundException("当前申请单不存在");
+        }
+        //2.操作人id不同403
+        if(!purchaseRequest.getApplicantId().equals(currentUserId)) {
+            throw new AccessDeniedException("当前操作人权限不足，请重新操作");
+        }
+
+        //3.状态不在{DRAFT, PENDING_APPROVAL, APPROVED} 409
+        PurchaseRequestStatus status = purchaseRequest.getStatus();
+        if(!CANCEL_STATUS().contains(status)){
+            throw new BusinessConflictException("当前状态不允许取消");
+        }
+
+
+        //4.更新数据库，改requestId的status为CANCELLED
+        //同步更新历史表，当status一开始为DRAFT时不进历史表，其他两种状态进历史表改action为CANCEL
+        if(status != DRAFT){
+            int insert = insertApprovalHistory(requestId, ApprovalHistoryActionConstant.APPROVAL_HISTORY_CANCEL,
+                    purchaseRequest.getStatus(), CANCELLED, currentUserId, cancelRequestDTO.getReason());
+            if(insert == 0){
+                throw new BusinessBadRequestException("当前操作失败");
+            }
+        }
+
+        //修改主表request;
+        int i = purchaseRequestMapper.updateStatusIfMatch(requestId, purchaseRequest.getStatus(), CANCELLED);
+        if(i == 0){
+            throw new BusinessBadRequestException("当前操作失败");
+        }
+
+        //5.封装返回vo
+        //注意，这里主表已经变了，要重新返回一个
+        PurchaseRequest newPurchaseRequest = purchaseRequestMapper.selectById(requestId);
+        List<PurchaseRequestItem> purchaseRequestItems = purchaseRequestItemMapper.selectByRequestId(requestId);
+        PurchaseRequestVO vo = buildPurchaseRequestVO(newPurchaseRequest, purchaseRequestItems, CANCELLED);
+        addUserAndDepartmentName(vo,currentUserId,newPurchaseRequest.getDepartmentId());
+        return vo;
+    }
+
 
     private PurchaseRequestVO buildPurchaseRequestVO(PurchaseRequest purchaseRequest,
                                                      List<PurchaseRequestItem> items, PurchaseRequestStatus status) {
@@ -610,6 +653,21 @@ public class RequestServiceImpl implements RequestService {
                 w.apply("1 = 0");
             }
         });
+    }
+
+    public static final Set<PurchaseRequestStatus> CANCEL_STATUS(){
+        Set<PurchaseRequestStatus> CANCEL = Set.of(DRAFT,
+                PENDING_APPROVAL,
+                APPROVED);
+        return CANCEL;
+    }
+
+
+    //vo返回加名字和部门名
+    private void addUserAndDepartmentName(PurchaseRequestVO vo,Long userId,Long departmentId){
+        RequestOwnerVO userAndDept = purchaseRequestMapper.getByUserIdAndDepartmentId(userId,departmentId);
+        vo.setUserName(userAndDept.getUserName());
+        vo.setDepartmentName(userAndDept.getDepartmentName());
     }
 
 

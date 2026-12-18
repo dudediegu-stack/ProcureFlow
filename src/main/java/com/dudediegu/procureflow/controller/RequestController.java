@@ -1,10 +1,7 @@
 package com.dudediegu.procureflow.controller;
 
 import com.dudediegu.procureflow.common.result.Result;
-import com.dudediegu.procureflow.dto.ApproveRequestDTO;
-import com.dudediegu.procureflow.dto.CreatePurchaseRequestDTO;
-import com.dudediegu.procureflow.dto.RejectRequestDTO;
-import com.dudediegu.procureflow.dto.UpdatePurchaseRequestDTO;
+import com.dudediegu.procureflow.dto.*;
 import com.dudediegu.procureflow.service.RequestService;
 import com.dudediegu.procureflow.vo.PageVO;
 import com.dudediegu.procureflow.vo.PurchaseRequestItemVO;
@@ -110,6 +107,15 @@ public class RequestController {
         return Result.success(vo);
     }
 
+    //8.撤销接口
+    @PostMapping("/{requestId}/cancel")
+    public Result<PurchaseRequestVO> cancel(@PathVariable Long requestId,
+                                            @RequestBody @Valid CancelRequestDTO cancelRequestDTO,
+                                            Authentication authentication){
+        Long currentUserId = (Long) authentication.getPrincipal();
+        PurchaseRequestVO vo = requestService.cancel(requestId,cancelRequestDTO,currentUserId);
+        return Result.success(vo);
+    }
 
 
 

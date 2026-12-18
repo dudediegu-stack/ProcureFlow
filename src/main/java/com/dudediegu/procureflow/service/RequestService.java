@@ -1,9 +1,6 @@
 package com.dudediegu.procureflow.service;
 
-import com.dudediegu.procureflow.dto.ApproveRequestDTO;
-import com.dudediegu.procureflow.dto.CreatePurchaseRequestDTO;
-import com.dudediegu.procureflow.dto.RejectRequestDTO;
-import com.dudediegu.procureflow.dto.UpdatePurchaseRequestDTO;
+import com.dudediegu.procureflow.dto.*;
 import com.dudediegu.procureflow.vo.PageVO;
 import com.dudediegu.procureflow.vo.PurchaseRequestItemVO;
 import com.dudediegu.procureflow.vo.PurchaseRequestVO;
@@ -32,4 +29,7 @@ public interface RequestService {
 
     //分页查询
     PageVO<PurchaseRequestItemVO> list(String keyword, String status, Long departmentId, Long applicantId, LocalDate createdFrom, LocalDate createdTo, Integer page, Integer size, Long currentUserId);
+
+    //撤销接口
+    PurchaseRequestVO cancel(Long requestId, CancelRequestDTO cancelRequestDTO, Long currentUserId);
 }
