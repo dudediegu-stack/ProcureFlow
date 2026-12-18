@@ -1,11 +1,13 @@
 package com.dudediegu.procureflow.service;
 
 import com.dudediegu.procureflow.dto.*;
+import com.dudediegu.procureflow.vo.ApprovalHistoryVO;
 import com.dudediegu.procureflow.vo.PageVO;
 import com.dudediegu.procureflow.vo.PurchaseRequestItemVO;
 import com.dudediegu.procureflow.vo.PurchaseRequestVO;
 
 import java.time.LocalDate;
+import java.util.List;
 
 public interface RequestService {
 
@@ -32,4 +34,7 @@ public interface RequestService {
 
     //撤销接口
     PurchaseRequestVO cancel(Long requestId, CancelRequestDTO cancelRequestDTO, Long currentUserId);
+
+    //查看历史表里的数据
+    List<ApprovalHistoryVO> viewHistory(Long requestId, Long currentUserId);
 }

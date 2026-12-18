@@ -3,6 +3,7 @@ package com.dudediegu.procureflow.controller;
 import com.dudediegu.procureflow.common.result.Result;
 import com.dudediegu.procureflow.dto.*;
 import com.dudediegu.procureflow.service.RequestService;
+import com.dudediegu.procureflow.vo.ApprovalHistoryVO;
 import com.dudediegu.procureflow.vo.PageVO;
 import com.dudediegu.procureflow.vo.PurchaseRequestItemVO;
 import com.dudediegu.procureflow.vo.PurchaseRequestVO;
@@ -14,6 +15,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
+import java.util.List;
 
 @RequestMapping("/api/purchase-requests")
 @RestController
@@ -116,6 +118,15 @@ public class RequestController {
         PurchaseRequestVO vo = requestService.cancel(requestId,cancelRequestDTO,currentUserId);
         return Result.success(vo);
     }
+
+    //9.查历史表
+    @GetMapping("/{requestId}/approval-history")
+    public Result<List<ApprovalHistoryVO>> viewHistory(@PathVariable Long requestId,Authentication authentication){
+        Long currentUserId = (Long) authentication.getPrincipal();
+        List<ApprovalHistoryVO> listVO = requestService.viewHistory(requestId,currentUserId);
+        return Result.success(listVO);
+    }
+
 
 
 

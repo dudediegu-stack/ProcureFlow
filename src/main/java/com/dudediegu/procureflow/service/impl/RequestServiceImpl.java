@@ -42,8 +42,7 @@ public class RequestServiceImpl implements RequestService {
 
 
     private static final int MAX_PAGE_SIZE = 100;
-    @Autowired
-    private DepartmentMapper departmentMapper;
+
 
     //用户创建草稿单
     @Transactional
@@ -519,7 +518,7 @@ public class RequestServiceImpl implements RequestService {
 
     @Override
     //撤销接口
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PurchaseRequestVO cancel(Long requestId, CancelRequestDTO cancelRequestDTO, Long currentUserId) {
         //1.request不存在 404
         PurchaseRequest purchaseRequest = purchaseRequestMapper.selectById(requestId);
@@ -551,7 +550,7 @@ public class RequestServiceImpl implements RequestService {
         //修改主表request;
         int i = purchaseRequestMapper.updateStatusIfMatch(requestId, purchaseRequest.getStatus(), CANCELLED);
         if(i == 0){
-            throw new BusinessBadRequestException("当前操作失败");
+            throw new BusinessConflictException("当前操作失败");
         }
 
         //5.封装返回vo
@@ -561,6 +560,35 @@ public class RequestServiceImpl implements RequestService {
         PurchaseRequestVO vo = buildPurchaseRequestVO(newPurchaseRequest, purchaseRequestItems, CANCELLED);
         addUserAndDepartmentName(vo,currentUserId,newPurchaseRequest.getDepartmentId());
         return vo;
+    }
+
+    @Override
+    //查看历史表里的数据
+    public List<ApprovalHistoryVO> viewHistory(Long requestId, Long currentUserId) {
+        //1.request不存在 404
+        PurchaseRequest purchaseRequest = purchaseRequestMapper.selectById(requestId);
+        if(purchaseRequest == null) {
+            throw new BusinessNotFoundException("当前申请单不存在");
+        }
+
+        //2.先判断这个request有没有权限看，有的话也能看相应的历史表
+        LambdaQueryWrapper<PurchaseRequest> queryWrapper = new LambdaQueryWrapper<>();
+        queryWrapper.eq(PurchaseRequest::getId, requestId);
+        List<RoleVO> roleVOS = userMapper.selectByUserId(currentUserId);
+        Long departmentId = userMapper.selectDepartmentIdByUserId(currentUserId);
+        applyVision(queryWrapper,roleVOS,currentUserId,departmentId);
+
+        //这个应该也抛404，要不然就知道里面有没有数据了
+        PurchaseRequest purchaseRequest1 = purchaseRequestMapper.selectOne(queryWrapper);
+        if(purchaseRequest1 == null) {
+            throw new BusinessNotFoundException("请求出错");
+        }
+
+        //3.有权限的话，再去查历史表
+        List<ApprovalHistoryVO> approvalHistoryVOS = approvalHistoryMapper.selectApprovalHistoryByRequestId(requestId);
+
+        return approvalHistoryVOS;
+
     }
 
 
