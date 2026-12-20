@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.dudediegu.procureflow.mapper.SupplierMapper">
+
+
+    <select id="selectSupplierPage" resultType="com.dudediegu.procureflow.vo.SupplierVO">
+        SELECT id, code, name, contact_name, phone, address, enabled, created_at
+        FROM pf_supplier
+        <where>
+            <!-- enabled 用 != null 判断，Boolean 为 false 时也要生效，绝不能写 test="enabled" -->
+            <if test="enabled != null">
+                AND enabled = #{enabled}
+            </if>
+            <!-- 括号！三个 OR 必须整体括起来，否则 OR 会把上面的 enabled 条件冲掉 -->
+            <if test="keyWord != null and keyWord != ''">
+                AND (
+                code LIKE CONCAT('%', #{keyWord}, '%')
+                OR name LIKE CONCAT('%', #{keyWord}, '%')
+                OR contact_name LIKE CONCAT('%', #{keyWord}, '%')
+                )
+            </if>
+        </where>
+        ORDER BY id DESC
+    </select>
+</mapper>

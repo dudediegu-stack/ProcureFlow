@@ -116,3 +116,19 @@ CREATE TABLE pf_approval_history (
   created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   KEY idx_request (request_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='审批操作历史，只增不改';
+
+-- 供应商档案表
+CREATE TABLE `pf_supplier` (
+                               `id`           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+                               `code`         VARCHAR(32)     NOT NULL                COMMENT '供应商编码（业务标识，永不复用）',
+                               `name`         VARCHAR(100)    NOT NULL                COMMENT '供应商名称',
+                               `contact_name` VARCHAR(50)              DEFAULT NULL   COMMENT '联系人姓名',
+                               `phone`        VARCHAR(20)              DEFAULT NULL   COMMENT '联系电话（字符串！见下文）',
+                               `address`      VARCHAR(200)             DEFAULT NULL   COMMENT '地址',
+                               `enabled`      TINYINT UNSIGNED NOT NULL DEFAULT 1     COMMENT '是否可用：1-可下单，0-停用',
+                               `created_at`   DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+                               `updated_at`   DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+                               PRIMARY KEY (`id`),
+                               UNIQUE KEY `uk_supplier_code` (`code`),
+                               KEY `idx_supplier_enabled` (`enabled`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='供应商档案表';
