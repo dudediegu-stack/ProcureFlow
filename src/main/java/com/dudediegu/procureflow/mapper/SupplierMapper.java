@@ -18,6 +18,6 @@ public interface SupplierMapper extends BaseMapper<Supplier> {
 
     //分页查询
     IPage<SupplierVO> selectSupplierPage(Page<SupplierVO> supplierPage,
-                                         @Param("keyWord") String keyWord,
+                                         @Param("keyword") String keyword,
                                          @Param("enabled") Boolean enabled);
 }

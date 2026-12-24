@@ -12,11 +12,11 @@
                 AND enabled = #{enabled}
             </if>
             <!-- 括号！三个 OR 必须整体括起来，否则 OR 会把上面的 enabled 条件冲掉 -->
-            <if test="keyWord != null and keyWord != ''">
+            <if test="keyword != null and keyword != ''">
                 AND (
-                code LIKE CONCAT('%', #{keyWord}, '%')
-                OR name LIKE CONCAT('%', #{keyWord}, '%')
-                OR contact_name LIKE CONCAT('%', #{keyWord}, '%')
+                code LIKE CONCAT('%', #{keyword}, '%')
+                OR name LIKE CONCAT('%', #{keyword}, '%')
+                OR contact_name LIKE CONCAT('%', #{keyword}, '%')
                 )
             </if>
         </where>
