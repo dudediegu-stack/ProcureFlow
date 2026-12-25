@@ -32,9 +32,7 @@ public class PurchaseRequestVO {
     // 嵌套明细列表
     private List<ItemVO> items;
 
-    /**
-     * 明细 VO（静态内部类）
-     */
+
     @Data
     public static class ItemVO {
         private Long id;

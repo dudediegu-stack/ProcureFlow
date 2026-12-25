@@ -22,6 +22,13 @@ public interface PurchaseRequestMapper extends BaseMapper<PurchaseRequest> {
                             @Param("fromStatus") PurchaseRequestStatus fromStatus,
                             @Param("toStatus") PurchaseRequestStatus toStatus);
 
+    //下单后推进下单进度：只允许从"可下单"的两个状态往外推，防止把 ORDERED 踩回 PARTIALLY_ORDERED
+    //影响 0 行不算失败（并发方已推进或已是目标状态），调用处只记日志
+    @Update("update pf_purchase_request set status = #{toStatus} " +
+            "where id = #{requestId} and status in ('APPROVED','PARTIALLY_ORDERED')")
+    int updateOrderProgressStatus(@Param("requestId") Long requestId,
+                                  @Param("toStatus") PurchaseRequestStatus toStatus);
+
     //更新操作，DRAFT REJECTED -> DRAFT
     @Update("update pf_purchase_request set reason=#{reason}, expected_date=#{expectedDate}, status='DRAFT' " +
             "where id=#{requestId} and status in ('DRAFT','REJECTED')")

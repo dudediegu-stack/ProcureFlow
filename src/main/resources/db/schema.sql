@@ -132,3 +132,44 @@ CREATE TABLE `pf_supplier` (
                                UNIQUE KEY `uk_supplier_code` (`code`),
                                KEY `idx_supplier_enabled` (`enabled`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='供应商档案表';
+
+-- 创建订单主表
+CREATE TABLE pf_purchase_order (
+                                   id                     BIGINT UNSIGNED  AUTO_INCREMENT PRIMARY KEY,
+                                   order_no               VARCHAR(32)      DEFAULT NULL COMMENT '订单号，PO+6位id，插入后回填',
+                                   purchase_request_id    BIGINT UNSIGNED  NOT NULL COMMENT '来源申请单，取消订单时据此退回数量',
+                                   supplier_id            BIGINT UNSIGNED  NOT NULL COMMENT '供应商，一单一供应商=拆单根因',
+                                   status                 VARCHAR(32)      NOT NULL DEFAULT 'CREATED'
+                                       COMMENT 'CREATED/PARTIALLY_SHIPPED/SHIPPED/PARTIALLY_RECEIVED/RECEIVED/CANCELLED',
+                                   expected_date          DATE             DEFAULT NULL COMMENT '供应商承诺交期',
+                                   total_amount           DECIMAL(14,2)    NOT NULL DEFAULT 0.00 COMMENT '订单总额=Σ(明细quantity*unit_price)',
+                                   creator_id             BIGINT UNSIGNED  NOT NULL COMMENT '下单人',
+                                   remark                 VARCHAR(500)     DEFAULT NULL,
+                                   created_at             DATETIME         NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                                   updated_at             DATETIME         NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                                   UNIQUE KEY uk_order_no (order_no),
+                                   KEY idx_request (purchase_request_id),
+                                   KEY idx_supplier (supplier_id),
+                                   KEY idx_status_created (status, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='采购订单主表';
+
+-- 订单明细表
+CREATE TABLE pf_purchase_order_item (
+                                        id                        BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                                        order_id                  BIGINT UNSIGNED NOT NULL COMMENT '所属订单',
+                                        purchase_request_item_id  BIGINT UNSIGNED NOT NULL COMMENT '来源申请明细，数量占用与退回的唯一支点',
+                                        product_id                BIGINT UNSIGNED NOT NULL COMMENT '商品档案引用',
+                                        product_code              VARCHAR(32)     NOT NULL COMMENT '下单时商品编码快照',
+                                        product_name              VARCHAR(100)    NOT NULL COMMENT '下单时商品名称快照',
+                                        quantity                  INT             NOT NULL COMMENT '本订单该商品成交数量，>0',
+                                        unit_price                DECIMAL(12,2)   NOT NULL COMMENT '成交单价快照，不随商品档案变动',
+                                        shipped_quantity          INT             NOT NULL DEFAULT 0 COMMENT '累计已发货数量',
+                                        received_quantity         INT             NOT NULL DEFAULT 0 COMMENT '累计已收货数量',
+                                        remark                    VARCHAR(200)    DEFAULT NULL,
+                                        created_at                DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                                        updated_at                DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                                        KEY idx_order (order_id),
+                                        KEY idx_request_item (purchase_request_item_id),
+                                        KEY idx_product (product_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='采购订单明细';
+

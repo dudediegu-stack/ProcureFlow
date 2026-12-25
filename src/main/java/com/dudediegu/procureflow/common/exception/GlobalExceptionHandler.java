@@ -72,7 +72,7 @@ public class GlobalExceptionHandler {
                 .body(Result.fail("NOT_FOUND", e.getMessage()));
     }
 
-    /** 业务冲突（名称/用户名已存在）→ 409，消息是人话 */
+    /** 业务冲突→ 409，消息是人话 */
     @ExceptionHandler(BusinessConflictException.class)
     public ResponseEntity<Result<Void>> handleBusinessConflict(BusinessConflictException e) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
