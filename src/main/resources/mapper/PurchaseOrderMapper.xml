@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.dudediegu.procureflow.mapper.PurchaseOrderMapper">
+
+
+    <select id="selectOrderPage" resultType="com.dudediegu.procureflow.vo.PurchaseOrderVO">
+        SELECT
+        o.id, o.order_no, o.status, o.expected_date, o.total_amount,
+        o.creator_id, o.created_at, o.updated_at,
+        o.purchase_request_id, r.request_no,
+        o.supplier_id, s.name AS supplier_name,
+        u.real_name AS creator_name,
+        COUNT(oi.id) AS item_count
+        FROM pf_purchase_order o
+        LEFT JOIN pf_purchase_request r ON r.id = o.purchase_request_id
+        LEFT JOIN pf_supplier          s ON s.id = o.supplier_id
+        LEFT JOIN pf_user              u ON u.id = o.creator_id
+        LEFT JOIN pf_purchase_order_item oi ON oi.order_id = o.id
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (o.order_no LIKE CONCAT('%', #{keyword}, '%')
+                OR r.request_no LIKE CONCAT('%', #{keyword}, '%')
+                OR s.name      LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="supplierId != null">        AND o.supplier_id = #{supplierId} </if>
+            <if test="purchaseRequestId != null"> AND o.purchase_request_id = #{purchaseRequestId} </if>
+            <if test="creatorId != null">         AND o.creator_id = #{creatorId} </if>
+            <if test="status != null and status != ''"> AND o.status = #{status} </if>
+            <if test="createdFrom != null"> AND o.created_at &gt;= #{createdFrom} </if>
+            <if test="createdTo != null">   AND DATE(o.created_at) &lt;= #{createdTo} </if>
+        </where>
+        GROUP BY o.id
+        ORDER BY o.id DESC
+    </select>
+</mapper>

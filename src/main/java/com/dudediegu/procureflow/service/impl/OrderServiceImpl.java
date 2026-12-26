@@ -1,18 +1,17 @@
 package com.dudediegu.procureflow.service.impl;
 
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.dudediegu.procureflow.common.constant.PurchaseOrderStatus;
 import com.dudediegu.procureflow.common.constant.PurchaseRequestStatus;
 import com.dudediegu.procureflow.common.exception.BusinessBadRequestException;
 import com.dudediegu.procureflow.common.exception.BusinessConflictException;
 import com.dudediegu.procureflow.common.exception.BusinessNotFoundException;
 import com.dudediegu.procureflow.dto.CreatePurchaseOrderDTO;
-import com.dudediegu.procureflow.entity.Order;
-import com.dudediegu.procureflow.entity.OrderItem;
-import com.dudediegu.procureflow.entity.PurchaseRequest;
-import com.dudediegu.procureflow.entity.PurchaseRequestItem;
-import com.dudediegu.procureflow.entity.Supplier;
+import com.dudediegu.procureflow.entity.*;
 import com.dudediegu.procureflow.mapper.*;
 import com.dudediegu.procureflow.service.OrderService;
+import com.dudediegu.procureflow.vo.PageVO;
 import com.dudediegu.procureflow.vo.PurchaseOrderItemVO;
 import com.dudediegu.procureflow.vo.PurchaseOrderVO;
 import lombok.extern.slf4j.Slf4j;
@@ -49,6 +48,9 @@ public class OrderServiceImpl implements OrderService {
     private PurchaseOrderMapper purchaseOrderMapper;
     @Autowired
     private PurchaseOrderItemMapper purchaseOrderItemMapper;
+
+    //定义一下每页最大条数
+    private static final int MAX_PAGE_SIZE = 100;
 
     //创建订单
     @Override
@@ -125,7 +127,6 @@ public class OrderServiceImpl implements OrderService {
         orderNoUpdate.setId(orderId);
         orderNoUpdate.setOrderNo("PO" + String.format("%06d", orderId));
         if (purchaseOrderMapper.updateById(orderNoUpdate) == 0) {
-            //单号是这张订单的唯一业务标识，回填失败无法对外交付，事务回滚，人工排查
             throw new IllegalStateException("订单号回填失败，orderId=" + orderId);
         }
 
@@ -147,7 +148,6 @@ public class OrderServiceImpl implements OrderService {
         }
 
         //7.推进来源申请单的下单进度
-        //必须在第4步占用完之后重查，才能看到最新累计值
         List<PurchaseRequestItem> latestItems = purchaseRequestItemMapper.selectByRequestId(purchaseRequestId);
         boolean allOrdered = latestItems.stream()
                 .allMatch(item -> item.getOrderedQuantity() >= item.getQuantity());
@@ -163,7 +163,52 @@ public class OrderServiceImpl implements OrderService {
         }
 
         //8.组装返回：一律用库里的真实数据，不把请求体复读一遍
-        return returnOrderVO(orderId, supplier, purchaseRequest);
+        return returnOrderVO(orderId, supplier, purchaseRequest,currentUserId);
+    }
+
+    @Override
+    //分页查询订单
+    public PageVO<PurchaseOrderVO> list(String keyword, Long supplierId, String status,
+                                        Long purchaseRequestId, LocalDate createdFrom,
+                                        LocalDate createdTo, Long creatorId, Integer page, Integer size) {
+        //1. 页码兜底：page<1 → 1；size 用 Math.min(size, MAX_PAGE_SIZE)
+        int pageNum = (page == null || page < 1) ? 1 : page;
+        int sizeNum = (size == null || size < 1) ? 10 : Math.min(size, MAX_PAGE_SIZE);
+
+        //2. status 非空 → PurchaseOrderStatus.valueOf(status)，catch IllegalArgumentException → 400
+        if (!status.isBlank()) {
+            try {
+                PurchaseOrderStatus.valueOf(status);
+            } catch (IllegalArgumentException e) {
+                // 触发 400 错误，这里用你项目中自定义的异常（如 BusinessBadRequestException）替换
+                throw new BusinessBadRequestException("无效的状态值: " + status);
+            }
+        }
+
+        //3. createdFrom > createdTo → 400
+        if (createdFrom != null && createdTo != null) {
+            if(createdFrom.isAfter(createdTo)) {
+                throw new BusinessBadRequestException("传入日期有问题");
+            }
+        }
+        //4. 拼 Page 对象，调 mapper
+        IPage<PurchaseOrderVO> pageParam = new Page<>(pageNum, sizeNum);
+        IPage<PurchaseOrderVO> result = purchaseOrderMapper.selectOrderPage(pageParam,
+                keyword,supplierId,status,purchaseRequestId,createdFrom,createdTo,creatorId);
+
+        return PageVO.of(result);
+
+
+    }
+
+    @Override
+    public PurchaseOrderVO detail(Long orderId,Long currentUserId) {
+        //1. purchaseOrderMapper.selectById(orderId) 为 null → 404
+        Order order = verifyOrder(orderId);
+
+        //2. 组装返回：主单信息 + 供应商名 + 来源申请单号 + 创建人名 + 明细数组
+        PurchaseOrderVO vo = returnOrderVO2(orderId);
+        return vo;
     }
 
     //校验供应商是否存在且可下单，不存在404，已停用409
@@ -210,12 +255,15 @@ public class OrderServiceImpl implements OrderService {
     }
 
     //组装返回vo：主单与明细都从库里查，供应商名与来源单号用校验阶段已经拿到的对象，不额外查库
-    private PurchaseOrderVO returnOrderVO(Long orderId, Supplier supplier, PurchaseRequest purchaseRequest) {
+    private PurchaseOrderVO returnOrderVO(Long orderId, Supplier supplier, PurchaseRequest purchaseRequest,Long currentUserId) {
         Order order = purchaseOrderMapper.selectById(orderId);
         PurchaseOrderVO purchaseOrderVO = new PurchaseOrderVO();
         BeanUtils.copyProperties(order, purchaseOrderVO);
         purchaseOrderVO.setSupplierName(supplier.getName());
         purchaseOrderVO.setRequestNo(purchaseRequest.getRequestNo());
+        User user = userMapper.selectById(currentUserId);
+        purchaseOrderVO.setCreatorName(user.getRealName());
+
 
         List<PurchaseOrderItemVO> itemVOs = new ArrayList<>();
         for (OrderItem orderItem : purchaseOrderItemMapper.selectByOrderId(orderId)) {
@@ -227,5 +275,51 @@ public class OrderServiceImpl implements OrderService {
         purchaseOrderVO.setItemCount(itemVOs.size());
 
         return purchaseOrderVO;
+    }
+
+    //校验订单是否存在 -> 404
+    private Order verifyOrder(Long orderId) {
+        Order order = purchaseOrderMapper.selectById(orderId);
+        if (order == null) {
+            throw new BusinessNotFoundException("该订单不存在：" + orderId);
+        }
+
+        return order;
+    }
+
+    //组装返回vo2
+    private PurchaseOrderVO returnOrderVO2(Long orderId){
+        Order order = purchaseOrderMapper.selectById(orderId);
+        PurchaseRequest purchaseRequest = purchaseRequestMapper.selectById(order.getPurchaseRequestId());
+        User user = userMapper.selectById(order.getCreatorId());
+        Supplier supplier = supplierMapper.selectById(order.getSupplierId());
+
+        PurchaseOrderVO vo = new PurchaseOrderVO();
+        vo.setId(orderId);
+        vo.setOrderNo(order.getOrderNo());
+        vo.setPurchaseRequestId(order.getPurchaseRequestId());
+        vo.setRequestNo(purchaseRequest.getRequestNo());
+        vo.setSupplierId(order.getSupplierId());
+        vo.setSupplierName(supplier.getName());
+        vo.setStatus(order.getStatus());
+        vo.setExpectedDate(order.getExpectedDate());
+        vo.setTotalAmount(order.getTotalAmount());
+
+        vo.setCreatorId(order.getCreatorId());
+        vo.setCreatorName(user.getRealName());
+
+        List<PurchaseOrderItemVO> itemVOs = new ArrayList<>();
+        for (OrderItem orderItem : purchaseOrderItemMapper.selectByOrderId(orderId)) {
+            PurchaseOrderItemVO itemVO = new PurchaseOrderItemVO();
+            BeanUtils.copyProperties(orderItem, itemVO);
+            itemVOs.add(itemVO);
+        }
+        vo.setItems(itemVOs);
+        vo.setItemCount(itemVOs.size());
+
+        vo.setCreatedAt(order.getCreatedAt());
+        vo.setUpdatedAt(order.getUpdatedAt());
+
+        return vo;
     }
 }
